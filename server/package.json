@@ -1,0 +1,43 @@
+{
+  "name": "@recycle-connect/server",
+  "private": true,
+  "version": "1.0.0",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "test": "cross-env NODE_ENV=test DATABASE_URL=file:./test.db JWT_SECRET=test-secret-with-at-least-32-characters CLIENT_ORIGIN=http://localhost:5173 prisma db push --force-reset --schema prisma/schema.prisma && cross-env NODE_ENV=test DATABASE_URL=file:./test.db JWT_SECRET=test-secret-with-at-least-32-characters CLIENT_ORIGIN=http://localhost:5173 vitest run --fileParallelism=false",
+    "db:push": "prisma db push --schema prisma/schema.prisma",
+    "db:seed": "prisma db seed --schema prisma/schema.prisma"
+  },
+  "dependencies": {
+    "@google/genai": "^2.0.0",
+    "@prisma/client": "^6.19.0",
+    "bcryptjs": "^3.0.2",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.5.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/cookie-parser": "^1.4.8",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.0",
+    "@types/jsonwebtoken": "^9.0.9",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^22.13.10",
+    "@types/supertest": "^6.0.2",
+    "cross-env": "^7.0.3",
+    "prisma": "^6.19.0",
+    "supertest": "^7.0.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.7.3",
+    "vitest": "^2.1.9"
+  }
+}

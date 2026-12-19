@@ -1,0 +1,8 @@
+node_modules/
+dist/
+coverage/
+.env
+server/prisma/*.db
+server/prisma/*.db-journal
+server/uploads/
+client/.vite/

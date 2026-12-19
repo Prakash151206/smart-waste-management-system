@@ -1,0 +1,241 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 String               @id @default(cuid())
+  fullName           String
+  email              String               @unique
+  passwordHash       String
+  role               String               @default("HOUSEHOLD")
+  isActive           Boolean              @default(true)
+  pointsBalance      Float                @default(0)
+  leaderboardOptIn   Boolean              @default(false)
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  addresses          Address[]
+  householdPickups   PickupRequest[]      @relation("HouseholdRequests")
+  assignedPickups    PickupRequest[]      @relation("CollectorAssignments")
+  statusUpdates      StatusHistory[]      @relation("StatusActor")
+  managedCenter      RecyclingCenter?     @relation("CenterManager")
+  pointsTransactions PointsTransaction[]
+  redemptions        Redemption[]
+  notifications      Notification[]
+  municipalAcceptances MunicipalAcceptance[] @relation("MunicipalAcceptanceActor")
+}
+
+model Address {
+  id          String          @id @default(cuid())
+  label       String
+  street      String
+  area        String
+  city        String
+  postalCode  String
+  latitude    Float?
+  longitude   Float?
+  userId      String
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pickups     PickupRequest[]
+  createdAt   DateTime        @default(now())
+
+  @@index([userId])
+}
+
+model PickupRequest {
+  id                    String           @id @default(cuid())
+  status                String           @default("REQUESTED")
+  requestedDate         DateTime
+  timeSlot              String
+  estimatedWeightKg     Float
+  notes                 String?
+  photoPath             String?
+  householdId           String
+  household             User             @relation("HouseholdRequests", fields: [householdId], references: [id])
+  addressId             String
+  address               Address          @relation(fields: [addressId], references: [id])
+  assignedCollectorId   String?
+  assignedCollector     User?            @relation("CollectorAssignments", fields: [assignedCollectorId], references: [id])
+  recyclingCenterId     String?
+  recyclingCenter       RecyclingCenter? @relation(fields: [recyclingCenterId], references: [id])
+  items                 PickupItem[]
+  history               StatusHistory[]
+  pointsTransaction    PointsTransaction?
+  slotReservation       PickupSlotReservation?
+  municipalAcceptance  MunicipalAcceptance?
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+
+  @@index([householdId, createdAt])
+  @@index([assignedCollectorId, status])
+  @@index([status, requestedDate])
+}
+
+model PickupSlotCapacity {
+  date         String
+  area         String
+  timeSlot     String
+  bookedCount  Int            @default(0)
+
+  @@id([date, area, timeSlot])
+}
+
+model PickupSlotReservation {
+  id        String        @id @default(cuid())
+  pickupId  String        @unique
+  pickup    PickupRequest @relation(fields: [pickupId], references: [id], onDelete: Cascade)
+  date      String
+  area      String
+  timeSlot  String
+
+  @@index([date, area, timeSlot])
+}
+
+model PickupItem {
+  id               String       @id @default(cuid())
+  pickupRequestId  String
+  pickupRequest    PickupRequest @relation(fields: [pickupRequestId], references: [id], onDelete: Cascade)
+  wasteCategoryId  String
+  wasteCategory    WasteCategory @relation(fields: [wasteCategoryId], references: [id])
+  verifiedWeightKg Float?
+  createdAt        DateTime     @default(now())
+
+  @@index([pickupRequestId])
+}
+
+model StatusHistory {
+  id              String        @id @default(cuid())
+  pickupRequestId String
+  pickupRequest   PickupRequest @relation(fields: [pickupRequestId], references: [id], onDelete: Cascade)
+  status          String
+  actorId         String?
+  actor           User?         @relation("StatusActor", fields: [actorId], references: [id], onDelete: SetNull)
+  note            String?
+  createdAt       DateTime      @default(now())
+
+  @@index([pickupRequestId, createdAt])
+}
+
+model RecyclingCenter {
+  id               String          @id @default(cuid())
+  name             String
+  address          String?
+  latitude         Float?
+  longitude        Float?
+  managerId        String?         @unique
+  manager          User?           @relation("CenterManager", fields: [managerId], references: [id], onDelete: SetNull)
+  acceptedMaterials CenterMaterial[]
+  pickups          PickupRequest[]
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+}
+
+model WasteCategory {
+  id             String          @id @default(cuid())
+  name           String          @unique
+  slug           String          @unique
+  pointRate      Float           @default(1)
+  pickupItems    PickupItem[]
+  guideItems     WasteGuideItem[]
+  acceptedBy     CenterMaterial[]
+}
+
+model CenterMaterial {
+  recyclingCenterId String
+  wasteCategoryId   String
+  recyclingCenter   RecyclingCenter @relation(fields: [recyclingCenterId], references: [id], onDelete: Cascade)
+  wasteCategory     WasteCategory   @relation(fields: [wasteCategoryId], references: [id], onDelete: Cascade)
+
+  @@id([recyclingCenterId, wasteCategoryId])
+}
+
+model WasteGuideItem {
+  id              String        @id @default(cuid())
+  name            String        @unique
+  categoryId      String
+  category        WasteCategory @relation(fields: [categoryId], references: [id])
+  recyclable      Boolean
+  preparation     String
+  searchTerms     String        @default("")
+}
+
+model PointsTransaction {
+  id              String        @id @default(cuid())
+  userId          String
+  user            User          @relation(fields: [userId], references: [id])
+  pickupRequestId String?       @unique
+  pickupRequest   PickupRequest? @relation(fields: [pickupRequestId], references: [id])
+  redemptionId    String?       @unique
+  redemption      Redemption?   @relation(fields: [redemptionId], references: [id])
+  type            String
+  points          Float
+  description     String
+  createdAt       DateTime      @default(now())
+
+  @@index([userId, createdAt])
+  @@index([pickupRequestId])
+}
+
+model Reward {
+  id             String       @id @default(cuid())
+  name           String
+  description    String
+  pointsCost     Int
+  active         Boolean      @default(true)
+  redemptions    Redemption[]
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+}
+
+model Redemption {
+  id             String             @id @default(cuid())
+  userId         String
+  user           User               @relation(fields: [userId], references: [id])
+  rewardId       String
+  reward         Reward             @relation(fields: [rewardId], references: [id])
+  points         Int
+  status         String             @default("PENDING")
+  transaction    PointsTransaction?
+  createdAt      DateTime           @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([userId, readAt])
+}
+
+model PickupFeedback {
+  id              String   @id @default(cuid())
+  pickupRequestId String   @unique
+  householdId     String
+  rating          Int
+  comment         String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([householdId, createdAt])
+}
+
+model MunicipalAcceptance {
+  id              String        @id @default(cuid())
+  pickupRequestId String        @unique
+  pickupRequest   PickupRequest @relation(fields: [pickupRequestId], references: [id], onDelete: Cascade)
+  adminId         String
+  admin           User          @relation("MunicipalAcceptanceActor", fields: [adminId], references: [id], onDelete: Restrict)
+  acceptedAt      DateTime      @default(now())
+
+  @@index([adminId, acceptedAt])
+}
