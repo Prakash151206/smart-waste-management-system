@@ -237,8 +237,14 @@ function AuthPage({ mode }: { mode: "login" | "register" | "admin" }) {
     mutation.mutate(new FormData(event.currentTarget));
   }
 
-  function fillDemoAccount(role: "user" | "admin") {
-    setEmail(role === "admin" ? "admin@recycleconnect.local" : "household@recycleconnect.local");
+  function fillDemoAccount(role: "user" | "municipal" | "admin") {
+    setEmail(
+      role === "admin"
+        ? "admin@recycleconnect.local"
+        : role === "municipal"
+          ? "municipal@recycleconnect.local"
+          : "household@recycleconnect.local"
+    );
     setPassword("RecycleDemo1!");
   }
 
@@ -277,9 +283,12 @@ function AuthPage({ mode }: { mode: "login" | "register" | "admin" }) {
             {mutation.isPending ? "Please wait…" : isRegister ? "Create account" : "Sign in"}
           </button>
           {!isRegister && import.meta.env.DEV && (
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-2">
               <button className="button-secondary w-full py-2.5" type="button" onClick={() => fillDemoAccount("user")}>
                 User
+              </button>
+              <button className="button-secondary w-full py-2.5" type="button" onClick={() => fillDemoAccount("municipal")}>
+                Municipal officer
               </button>
               <button className="button-secondary w-full py-2.5" type="button" onClick={() => fillDemoAccount("admin")}>
                 Admin
