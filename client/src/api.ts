@@ -1,4 +1,4 @@
-import type { Address, NotificationItem, Pickup, Reward, User, WasteCategory } from "./types";
+import type { Address, MunicipalOffice, NotificationItem, Pickup, Reward, User, WasteCategory } from "./types";
 
 const apiBase = "/api";
 
@@ -113,6 +113,18 @@ export const api = {
   adminSummary: () => request<{ usersByRole: Record<string, number> }>("/admin/summary"),
   setUserActive: (id: string, isActive: boolean) =>
     request<{ message: string }>(`/admin/users/${encodeURIComponent(id)}/active`, { method: "PATCH", body: JSON.stringify({ isActive }) }),
+  updateUser: (id: string, input: { fullName?: string; email?: string; role?: "USER" | "MUNICIPAL" | "ADMIN"; isActive?: boolean; password?: string; municipalOfficeId?: string | null }) =>
+    request<{ user: User; message: string }>(`/admin/users/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(input) }),
+  deleteUser: (id: string) =>
+    request<{ message: string }>(`/admin/users/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  municipalOffices: () =>
+    request<{ offices: MunicipalOffice[] }>("/admin/offices"),
+  createMunicipalOffice: (input: Omit<MunicipalOffice, "id" | "createdAt" | "updatedAt" | "_count">) =>
+    request<{ office: MunicipalOffice; message: string }>("/admin/offices", { method: "POST", body: JSON.stringify(input) }),
+  updateMunicipalOffice: (id: string, input: Partial<Omit<MunicipalOffice, "id" | "createdAt" | "updatedAt" | "_count">>) =>
+    request<{ office: MunicipalOffice; message: string }>(`/admin/offices/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(input) }),
+  deleteMunicipalOffice: (id: string) =>
+    request<{ message: string }>(`/admin/offices/${encodeURIComponent(id)}`, { method: "DELETE" }),
   adminCollectors: () => request<{ collectors: Array<Pick<User, "id" | "fullName" | "email">> }>("/admin/collectors"),
   adminCenters: () => request<{ centers: Array<{ id: string; name: string }> }>("/admin/centers"),
   assignPickup: (id: string, collectorId: string, recyclingCenterId: string) =>
@@ -120,7 +132,7 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ collectorId, recyclingCenterId })
     }),
-  createUser: (input: { fullName: string; email: string; password: string; role: "COLLECTOR" | "CENTER" | "ADMIN"; centerName?: string }) =>
+  createUser: (input: { fullName: string; email: string; password: string; role: "MUNICIPAL" | "ADMIN"; municipalOfficeId?: string }) =>
     request<{ user: User }>("/users", { method: "POST", body: JSON.stringify(input) }),
   setPointRate: (id: string, pointRate: number) =>
     request<{ message: string }>(`/admin/categories/${encodeURIComponent(id)}/rate`, { method: "PATCH", body: JSON.stringify({ pointRate }) }),

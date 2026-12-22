@@ -32,17 +32,16 @@ On Windows PowerShell, copy the environment file with `Copy-Item .env.example .e
 
 | Role | Email | Password |
 | --- | --- | --- |
-| Household | `household@recycleconnect.local` | `RecycleDemo1!` |
-| Collector | `collector@recycleconnect.local` | `RecycleDemo1!` |
-| Recycling center | `center@recycleconnect.local` | `RecycleDemo1!` |
+| User | `household@recycleconnect.local` | `RecycleDemo1!` |
+| Municipal officer | `municipal@recycleconnect.local` | `RecycleDemo1!` |
 | Admin | `admin@recycleconnect.local` | `RecycleDemo1!` |
 
 These accounts and the seed command are development-only. The seed refuses to run when `NODE_ENV=production`.
 
 ## Features
 
-- **Households:** register, save pickup addresses, select an OpenStreetMap location, check area/date slot availability, request/reschedule/cancel pickups, follow status timelines and notifications, earn and redeem points.
-- **Waste guide:** searchable, seeded item preparation advice and seven waste categories. Classification is a database-backed service; no AI classification is simulated.
+- **Users:** register, save pickup addresses, select an OpenStreetMap location, check area/date slot availability, request/reschedule/cancel pickups, follow status timelines and notifications, earn and redeem points.
+- **Guide:** searchable, seeded item preparation advice and seven waste categories. Classification is a database-backed service; no AI classification is simulated.
 - **Collectors:** view only assigned pickups and transition them from assigned to on-the-way to collected.
 - **Recycling centers:** manage accepted materials and verify collected weights by category.
 - **Rewards:** a transaction ledger, one award per verified pickup, non-negative balance checks, reward catalog and redemption history, and a leaderboard households explicitly opt into.

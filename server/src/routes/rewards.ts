@@ -38,10 +38,10 @@ rewardsRouter.get("/ledger", authenticate, async (request, response, next) => {
   }
 });
 
-rewardsRouter.get("/leaderboard", authenticate, requireRole("HOUSEHOLD"), async (request, response, next) => {
+rewardsRouter.get("/leaderboard", authenticate, requireRole("USER"), async (request, response, next) => {
   try {
     const participants = await prisma.user.findMany({
-      where: { role: "HOUSEHOLD", leaderboardOptIn: true },
+      where: { role: "USER", leaderboardOptIn: true },
       select: { id: true, fullName: true, pointsBalance: true },
       orderBy: [{ pointsBalance: "desc" }, { fullName: "asc" }],
       take: 50
@@ -66,7 +66,7 @@ rewardsRouter.get("/redemptions", authenticate, async (request, response, next) 
   }
 });
 
-rewardsRouter.post("/:id/redeem", authenticate, requireRole("HOUSEHOLD"), async (request, response, next) => {
+rewardsRouter.post("/:id/redeem", authenticate, requireRole("USER"), async (request, response, next) => {
   try {
     const result = await prisma.$transaction(async (transaction) => {
       const reward = await transaction.reward.findFirst({ where: { id: routeParam(request, "id"), active: true } });

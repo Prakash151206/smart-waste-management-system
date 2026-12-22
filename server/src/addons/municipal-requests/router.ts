@@ -59,7 +59,7 @@ municipalRequestsAddonRouter.post("/pickups/:id/accept", authenticate, requireRo
         data: {
           userId: pickup.householdId,
           title: "Pickup request accepted",
-          message: "The municipality accepted your pickup request. A collection team will be assigned."
+          message: "Your waste order has been approved. Our team expects to arrive within 2-3 days. If your waste is already collected, please contact the local municipal officer."
         }
       });
     });

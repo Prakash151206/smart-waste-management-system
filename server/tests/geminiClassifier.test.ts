@@ -19,7 +19,7 @@ describe("Gemini photo classifier add-on", () => {
     const passwordHash = await bcrypt.hash(password, 4);
     email = `gemini-${randomUUID()}@example.com`;
     const household = await prisma.user.create({
-      data: { fullName: "Gemini Test Household", email, passwordHash, role: "HOUSEHOLD" }
+      data: { fullName: "Gemini Test User", email, passwordHash, role: "USER" }
     });
     householdId = household.id;
   });

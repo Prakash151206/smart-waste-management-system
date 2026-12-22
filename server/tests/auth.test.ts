@@ -42,7 +42,7 @@ describe("authentication API", () => {
     expect(response.body.user).toMatchObject({
       fullName: "Asha Household",
       email: "asha@example.com",
-      role: "HOUSEHOLD"
+      role: "USER"
     });
     expect(response.body.user.passwordHash).toBeUndefined();
     expect(response.headers["set-cookie"][0]).toContain("HttpOnly");
@@ -57,7 +57,7 @@ describe("authentication API", () => {
     });
 
     expect(response.status).toBe(201);
-    expect(response.body.user.role).toBe("HOUSEHOLD");
+    expect(response.body.user.role).toBe("USER");
     expect(await prisma.user.count()).toBe(1);
   });
 
@@ -68,7 +68,7 @@ describe("authentication API", () => {
         fullName: "Demo Collector",
         email: "collector@example.com",
         passwordHash,
-        role: "COLLECTOR"
+        role: "MUNICIPAL"
       }
     });
     const collectorLogin = await request(app).post("/api/auth/login").send({
@@ -82,7 +82,7 @@ describe("authentication API", () => {
         fullName: "New Collector",
         email: "new@example.com",
         password: "StrongPass1!",
-        role: "COLLECTOR"
+        role: "MUNICIPAL"
       });
     const anonymous = await request(app).get("/api/auth/me");
 
@@ -90,7 +90,7 @@ describe("authentication API", () => {
     expect(anonymous.status).toBe(401);
   });
 
-  it("allows administrators to create a center account and its center record", async () => {
+  it("allows administrators to create a municipal account", async () => {
     const passwordHash = await bcrypt.hash("StrongPass1!", 4);
     const admin = await prisma.user.create({
       data: { fullName: "Municipal Admin", email: "admin@example.com", passwordHash, role: "ADMIN" }
@@ -106,12 +106,10 @@ describe("authentication API", () => {
         fullName: "Center Manager",
         email: "manager@example.com",
         password: "StrongPass1!",
-        role: "CENTER",
-        centerName: "North Recycling Center"
+        role: "MUNICIPAL"
       });
 
     expect(created.status).toBe(201);
-    expect(created.body.user.role).toBe("CENTER");
-    expect(await prisma.recyclingCenter.count()).toBe(1);
+    expect(created.body.user.role).toBe("MUNICIPAL");
   });
 });

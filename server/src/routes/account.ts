@@ -36,7 +36,7 @@ accountRouter.patch("/profile", authenticate, async (request, response, next) =>
     response.status(400).json({ error: "Enter a valid profile name." });
     return;
   }
-  if (parsed.data.leaderboardOptIn !== undefined && request.user!.role !== "HOUSEHOLD") {
+  if (parsed.data.leaderboardOptIn !== undefined && request.user!.role !== "USER") {
     response.status(403).json({ error: "Only household accounts can opt into the leaderboard." });
     return;
   }

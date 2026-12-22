@@ -7,7 +7,7 @@ import { routeParam } from "../../routes/utils";
 
 export const feedbackAddonRouter = Router();
 
-feedbackAddonRouter.get("/:pickupId", authenticate, requireRole("HOUSEHOLD"), async (request, response, next) => {
+feedbackAddonRouter.get("/:pickupId", authenticate, requireRole("USER"), async (request, response, next) => {
   try {
     const pickupId = routeParam(request, "pickupId");
     const pickup = await prisma.pickupRequest.findFirst({
@@ -28,7 +28,7 @@ feedbackAddonRouter.get("/:pickupId", authenticate, requireRole("HOUSEHOLD"), as
   }
 });
 
-feedbackAddonRouter.post("/:pickupId", authenticate, requireRole("HOUSEHOLD"), async (request, response, next) => {
+feedbackAddonRouter.post("/:pickupId", authenticate, requireRole("USER"), async (request, response, next) => {
   const parsed = z.object({
     rating: z.number().int().min(1).max(5),
     comment: z.string().trim().max(1000).optional()

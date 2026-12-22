@@ -38,10 +38,10 @@ describe("municipal pickup decisions", () => {
 
     const passwordHash = await bcrypt.hash(password, 4);
     const [household, admin, collector, manager, category] = await Promise.all([
-      prisma.user.create({ data: { fullName: "Household One", email: "decision-household@example.com", passwordHash, role: "HOUSEHOLD" } }),
+      prisma.user.create({ data: { fullName: "User One", email: "decision-household@example.com", passwordHash, role: "USER" } }),
       prisma.user.create({ data: { fullName: "Municipal Admin", email: "decision-admin@example.com", passwordHash, role: "ADMIN" } }),
-      prisma.user.create({ data: { fullName: "Collector One", email: "decision-collector@example.com", passwordHash, role: "COLLECTOR" } }),
-      prisma.user.create({ data: { fullName: "Center Manager", email: "decision-center@example.com", passwordHash, role: "CENTER" } }),
+      prisma.user.create({ data: { fullName: "Municipal Officer", email: "decision-municipal@example.com", passwordHash, role: "MUNICIPAL" } }),
+      prisma.user.create({ data: { fullName: "Center Manager", email: "decision-center@example.com", passwordHash, role: "MUNICIPAL" } }),
       prisma.wasteCategory.create({ data: { name: "Decision Plastic", slug: "decision-plastic" } })
     ]);
     const center = await prisma.recyclingCenter.create({ data: { name: "Decision Center", managerId: manager.id } });
@@ -102,7 +102,7 @@ describe("municipal pickup decisions", () => {
     });
     expect(history.actorId).toBe(adminId);
     const notification = await prisma.notification.findFirstOrThrow({ where: { userId: householdId, title: "Pickup request accepted" } });
-    expect(notification.message).toContain("accepted");
+    expect(notification.message).toContain("approved");
 
     const acceptedQueue = await admin.get("/api/addons/municipal-requests/requests");
     expect(acceptedQueue.body.pickups[0].municipalAcceptance.id).toBe(acceptance.id);

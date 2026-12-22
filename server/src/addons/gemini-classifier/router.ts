@@ -32,7 +32,7 @@ const upload = multer({
 geminiClassifierAddonRouter.post(
   "/classify",
   authenticate,
-  requireRole("HOUSEHOLD"),
+  requireRole("USER"),
   classifyLimiter,
   (request, response, next) => {
     upload.single("photo")(request, response, (error) => {

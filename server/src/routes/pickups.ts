@@ -123,9 +123,8 @@ async function findAccessiblePickup(id: string, user: AuthenticatedUser) {
   if (!pickup) return null;
   const authorized =
     user.role === "ADMIN" ||
-    (user.role === "HOUSEHOLD" && pickup.householdId === user.id) ||
-    (user.role === "COLLECTOR" && pickup.assignedCollectorId === user.id) ||
-    (user.role === "CENTER" && pickup.recyclingCenter?.managerId === user.id);
+    (user.role === "USER" && pickup.householdId === user.id) ||
+    (user.role === "MUNICIPAL" && (pickup.assignedCollectorId === user.id || pickup.recyclingCenter?.managerId === user.id));
   return authorized ? pickup : null;
 }
 
@@ -160,7 +159,7 @@ pickupRouter.get("/availability", async (request, response, next) => {
 });
 
 pickupRouter.post("/", authenticate, async (request, response, next) => {
-  if (request.user?.role !== "HOUSEHOLD") {
+  if (request.user?.role !== "USER") {
     response.status(403).json({ error: "Only household accounts can request a pickup." });
     return;
   }
@@ -247,13 +246,11 @@ pickupRouter.post("/", authenticate, async (request, response, next) => {
 pickupRouter.get("/", authenticate, async (request, response, next) => {
   const user = request.user!;
   try {
-    const where = user.role === "HOUSEHOLD"
+    const where = user.role === "USER"
       ? { householdId: user.id }
-      : user.role === "COLLECTOR"
+      : user.role === "MUNICIPAL"
         ? { assignedCollectorId: user.id }
-        : user.role === "CENTER"
-          ? { recyclingCenter: { managerId: user.id } }
-          : {};
+        : {};
     const pickups = await prisma.pickupRequest.findMany({
       where,
       include: publicPickupQuery(),
@@ -299,7 +296,7 @@ pickupRouter.get("/:id", authenticate, async (request, response, next) => {
 });
 
 pickupRouter.patch("/:id/reschedule", authenticate, async (request, response, next) => {
-  if (request.user?.role !== "HOUSEHOLD") {
+  if (request.user?.role !== "USER") {
     response.status(403).json({ error: "Only the household can reschedule this pickup." });
     return;
   }
@@ -367,7 +364,7 @@ pickupRouter.patch("/:id/reschedule", authenticate, async (request, response, ne
 });
 
 pickupRouter.patch("/:id/cancel", authenticate, async (request, response, next) => {
-  if (request.user?.role !== "HOUSEHOLD") {
+  if (request.user?.role !== "USER") {
     response.status(403).json({ error: "Only the household can cancel this pickup." });
     return;
   }
@@ -415,7 +412,7 @@ pickupRouter.patch("/:id/cancel", authenticate, async (request, response, next) 
 
 pickupRouter.patch("/:id/status", authenticate, async (request, response, next) => {
   const user = request.user!;
-  if (user.role !== "COLLECTOR") {
+  if (user.role !== "MUNICIPAL") {
     response.status(403).json({ error: "Only the assigned collector can update pickup status." });
     return;
   }
@@ -504,7 +501,7 @@ pickupRouter.post("/:id/photo", authenticate, (request, response, next) => {
 
 async function savePickupPhoto(request: Request, response: Response, next: NextFunction) {
   try {
-    if (request.user?.role !== "HOUSEHOLD") {
+    if (request.user?.role !== "USER") {
       response.status(403).json({ error: "Only the household can add a pickup photo." });
       return;
     }

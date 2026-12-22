@@ -104,10 +104,16 @@ export function MunicipalRequestsPage() {
 
   return (
     <main className="page-shell py-10">
-      <div className="mb-7">
-        <p className="text-sm font-semibold text-leaf">Municipality</p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight text-forest">Public pickup requests</h1>
-        <p className="mt-2 max-w-2xl text-slate-600">Accept every public pickup request first. Then assign a collector and recycling center when your team is ready.</p>
+      <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-sm font-semibold text-leaf">Municipal control desk</p>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-forest">Public waste orders</h1>
+          <p className="mt-2 max-w-2xl text-slate-600">Accept nearby pickup requests, then assign the most suitable collection team and recycling center.</p>
+        </div>
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Waiting for action</p>
+          <p className="mt-1 text-2xl font-bold text-forest">{loading ? "…" : pending.length}</p>
+        </div>
       </div>
       {loading && <p className="py-8 text-center text-slate-600" role="status">Loading requests and staff…</p>}
       {error && <div className="rounded-xl bg-red-50 p-4 text-sm text-red-900" role="alert">{error.message}<button className="ml-2 font-semibold underline" onClick={() => { void pickups.refetch(); void collectors.refetch(); void centers.refetch(); }}>Try again</button></div>}

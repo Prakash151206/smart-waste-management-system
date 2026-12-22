@@ -52,20 +52,24 @@ function App() {
         <Route path="/" element={user ? <HomePage user={user} /> : <Landing />} />
         <Route
           path="/login"
-          element={user ? <Navigate to="/" replace /> : <AuthPage mode="login" />}
+          element={user ? <Navigate to={user.role === "ADMIN" ? "/admin" : user.role === "MUNICIPAL" ? "/municipality/requests" : "/"} replace /> : <AuthPage mode="login" />}
+        />
+        <Route
+          path="/admin-login"
+          element={user ? <Navigate to={user.role === "ADMIN" ? "/admin" : "/"} replace /> : <AuthPage mode="admin" />}
         />
         <Route
           path="/register"
           element={user ? <Navigate to="/" replace /> : <AuthPage mode="register" />}
         />
-        <Route path="/pickup/new" element={<RoleGate user={user} roles={["HOUSEHOLD"]}><NewPickupPage /></RoleGate>} />
+        <Route path="/pickup/new" element={<RoleGate user={user} roles={["USER"]}><NewPickupPage /></RoleGate>} />
         <Route path="/pickup/:id" element={user ? <PickupDetailsPage user={user} /> : <Navigate to="/login" replace />} />
         <Route path="/guide" element={<WasteGuidePage />} />
-        <Route path="/rewards" element={<RoleGate user={user} roles={["HOUSEHOLD"]}><RewardsPage /></RoleGate>} />
-        <Route path="/collector/tasks" element={<RoleGate user={user} roles={["COLLECTOR"]}><CollectorTasksPage /></RoleGate>} />
+        <Route path="/rewards" element={<RoleGate user={user} roles={["USER"]}><RewardsPage /></RoleGate>} />
+        <Route path="/collector/tasks" element={<RoleGate user={user} roles={["MUNICIPAL"]}><CollectorTasksPage /></RoleGate>} />
         <Route path="/municipality/requests" element={ADDON_FLAGS.municipalRequests ? <RoleGate user={user} roles={["ADMIN"]}><MunicipalRequestsPage /></RoleGate> : <Navigate to="/" replace />} />
-        <Route path="/collector/routes" element={ADDON_FLAGS.municipalRequests ? <RoleGate user={user} roles={["COLLECTOR"]}><CollectorRoutePage /></RoleGate> : <Navigate to="/" replace />} />
-        <Route path="/center/verification" element={<RoleGate user={user} roles={["CENTER"]}><CenterVerificationPage /></RoleGate>} />
+        <Route path="/collector/routes" element={ADDON_FLAGS.municipalRequests ? <RoleGate user={user} roles={["MUNICIPAL"]}><CollectorRoutePage /></RoleGate> : <Navigate to="/" replace />} />
+        <Route path="/center/verification" element={<RoleGate user={user} roles={["MUNICIPAL"]}><CenterVerificationPage /></RoleGate>} />
         <Route path="/admin" element={<RoleGate user={user} roles={["ADMIN"]}><AdminDashboardPage user={user!} /></RoleGate>} />
         <Route path="/profile" element={user ? <ProfilePage /> : <Navigate to="/login" replace />} />
         <Route path="*" element={<NotFoundPage />} />
@@ -102,11 +106,9 @@ function Header({
             <NotificationBell user={user} />
             <div className="flex w-full items-center gap-1 overflow-x-auto pb-1 text-sm font-medium sm:w-auto sm:pb-0">
               <NavItem to="/">Home</NavItem>
-              {user.role === "HOUSEHOLD" && <><NavItem to="/pickup/new">Schedule</NavItem><NavItem to="/guide">Waste guide</NavItem><NavItem to="/rewards">Rewards</NavItem></>}
-              {user.role === "COLLECTOR" && <NavItem to="/collector/tasks">My tasks</NavItem>}
-              {user.role === "COLLECTOR" && ADDON_FLAGS.municipalRequests && <NavItem to="/collector/routes">Pickup routes</NavItem>}
-              {user.role === "CENTER" && <NavItem to="/center/verification">Verification</NavItem>}
-              {user.role === "ADMIN" && <><NavItem to="/admin">Admin</NavItem>{ADDON_FLAGS.municipalRequests && <NavItem to="/municipality/requests">Public requests</NavItem>}</>}
+              {user.role === "USER" && <><NavItem to="/pickup/new">Schedule</NavItem><NavItem to="/guide">Guide</NavItem><NavItem to="/rewards">Rewards</NavItem></>}
+              {user.role === "MUNICIPAL" && <><NavItem to="/collector/routes">Pickup routes</NavItem><NavItem to="/center/verification">Verification</NavItem></>}
+              {user.role === "ADMIN" && <><NavItem to="/admin">Admin</NavItem>{ADDON_FLAGS.municipalRequests && <NavItem to="/municipality/requests">Waste orders</NavItem>}</>}
               <NavItem to="/profile">Profile</NavItem>
             </div>
             <div className="hidden items-center gap-3 sm:flex">
@@ -116,7 +118,7 @@ function Header({
           </>
         ) : (
           <div className="hidden items-center gap-3 text-sm font-semibold sm:flex">
-            <Link to="/guide" className="text-forest hover:text-leaf">Waste guide</Link>
+            <Link to="/guide" className="text-forest hover:text-leaf">Guide</Link>
             <Link to="/login" className="text-forest hover:text-leaf">Sign in</Link>
             <Link to="/register" className="button-primary px-4 py-2">Join</Link>
           </div>
@@ -139,34 +141,44 @@ function RoleGate({ user, roles, children }: { user?: User; roles: User["role"][
 function Landing() {
   return (
     <main>
-      <section className="mx-auto grid max-w-6xl gap-12 px-5 py-16 md:grid-cols-[1.1fr_0.9fr] md:items-center md:py-24">
-        <div>
-          <p className="mb-5 inline-flex rounded-full bg-mint px-3 py-1 text-sm font-semibold text-forest">
-            A better way to recycle locally
-          </p>
-          <h1 className="max-w-2xl text-4xl font-bold leading-tight tracking-tight text-forest sm:text-5xl">
-            Small actions. Cleaner communities.
-          </h1>
-          <p className="mt-5 max-w-xl text-lg leading-8 text-slate-600">
-            RecycleConnect brings households and local collection teams together to make responsible waste sorting simpler.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link to="/register" className="button-primary px-5 py-3">Create a household account</Link>
-            <Link to="/login" className="button-secondary px-5 py-3">User login</Link>
-            {ADDON_FLAGS.municipalRequests && <Link to="/login" className="button-secondary px-5 py-3">Admin login</Link>}
+      <section className="relative overflow-hidden border-b border-emerald-950/5 bg-[linear-gradient(135deg,#f4fbf6_0%,#ffffff_58%,#e8f5ec_100%)]">
+        <div className="absolute -left-24 top-28 h-72 w-72 rounded-full border-[44px] border-emerald-100/70" aria-hidden="true" />
+        <div className="absolute right-[8%] top-10 h-20 w-20 rounded-full bg-emerald-200/40 blur-sm" aria-hidden="true" />
+        <div className="relative mx-auto grid max-w-6xl gap-10 px-5 py-16 md:grid-cols-[1.12fr_0.88fr] md:items-center md:py-24">
+          <div>
+            <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-white/80 px-3 py-1 text-sm font-semibold text-emerald-800 shadow-sm">
+              <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
+              Smart local recycling
+            </p>
+            <h1 className="max-w-2xl text-4xl font-bold leading-[1.08] tracking-tight text-forest sm:text-6xl">
+              Turn everyday waste into a <span className="text-leaf">cleaner community.</span>
+            </h1>
+            <p className="mt-5 max-w-xl text-lg leading-8 text-slate-600">
+              Schedule pickups, identify waste with AI, and help collection teams serve every neighborhood responsibly.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link to="/register" className="button-primary px-5 py-3">Start recycling</Link>
+              <Link to="/guide" className="button-secondary px-5 py-3">Explore guide</Link>
+            </div>
           </div>
-        </div>
-        <div className="relative overflow-hidden rounded-[2rem] bg-forest p-8 text-white shadow-xl shadow-emerald-950/10 sm:p-10">
-          <div className="absolute -right-10 -top-12 h-48 w-48 rounded-full bg-emerald-400/20" aria-hidden="true" />
-          <div className="relative">
-            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-emerald-200">A circular future</p>
-            <div className="mt-8 grid grid-cols-2 gap-3">
-              {["Sort thoughtfully", "Connect locally", "Collect reliably", "Waste less"].map((item, index) => (
-                <div key={item} className="rounded-2xl border border-white/15 bg-white/10 p-4">
-                  <span className="text-2xl" aria-hidden="true">{["♻", "⌖", "✓", "✳"][index]}</span>
-                  <p className="mt-3 text-sm font-semibold">{item}</p>
-                </div>
-              ))}
+          <div className="relative mx-auto w-full max-w-md">
+            <div className="absolute -inset-4 rotate-3 rounded-[2.5rem] bg-emerald-200/50" aria-hidden="true" />
+            <div className="relative overflow-hidden rounded-[2rem] bg-forest p-7 text-white shadow-2xl shadow-emerald-950/20 sm:p-9">
+              <p className="text-sm font-semibold uppercase tracking-[0.16em] text-emerald-200">Recycle smarter</p>
+              <div className="mt-7 grid grid-cols-2 gap-3">
+                {[
+                  ["♻", "AI sorting", "Know where it belongs"],
+                  ["⌖", "Easy pickup", "Choose your exact location"],
+                  ["✓", "Live status", "Track every collection step"],
+                  ["✳", "Earn rewards", "Make impact count"]
+                ].map(([icon, title, text]) => (
+                  <div key={title} className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
+                    <span className="text-2xl" aria-hidden="true">{icon}</span>
+                    <p className="mt-3 font-semibold">{title}</p>
+                    <p className="mt-1 text-xs leading-5 text-emerald-100/80">{text}</p>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </div>
@@ -192,11 +204,14 @@ function Feature({ title, text }: { title: string; text: string }) {
   );
 }
 
-function AuthPage({ mode }: { mode: "login" | "register" }) {
+function AuthPage({ mode }: { mode: "login" | "register" | "admin" }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [errorMessage, setErrorMessage] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const isRegister = mode === "register";
+  const isAdmin = mode === "admin";
   const mutation = useMutation({
     mutationFn: (form: FormData) => {
       const email = String(form.get("email"));
@@ -206,8 +221,12 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
         : api.login(email, password);
     },
     onSuccess: (data) => {
+      if (isAdmin && data.user.role !== "ADMIN") {
+        setErrorMessage("This login is reserved for administrator accounts.");
+        return;
+      }
       queryClient.setQueryData(["session"], data);
-      navigate("/", { replace: true });
+      navigate(data.user.role === "ADMIN" ? "/admin" : data.user.role === "MUNICIPAL" ? "/municipality/requests" : "/", { replace: true });
     },
     onError: (error: Error) => setErrorMessage(error.message)
   });
@@ -218,15 +237,24 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
     mutation.mutate(new FormData(event.currentTarget));
   }
 
+  function fillDemoAccount(role: "user" | "admin") {
+    setEmail(role === "admin" ? "admin@recycleconnect.local" : "household@recycleconnect.local");
+    setPassword("RecycleDemo1!");
+  }
+
   return (
     <main className="mx-auto max-w-md px-5 py-14 sm:py-20">
       <div className="rounded-3xl border border-emerald-950/10 bg-white p-6 shadow-sm sm:p-8">
-        <p className="text-sm font-semibold text-leaf">{isRegister ? "Join the community" : "Welcome back"}</p>
+        <p className="text-sm font-semibold text-leaf">{isRegister ? "Join the community" : isAdmin ? "Administrator portal" : "Welcome back"}</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-forest">
-          {isRegister ? "Create your account" : "Sign in"}
+          {isRegister ? "Create your account" : isAdmin ? "Admin login" : "Sign in"}
         </h1>
         <p className="mt-2 text-sm leading-6 text-slate-600">
-          {isRegister ? "Household accounts can register here. Other roles are invited by an administrator." : "Use the email and password linked to your account."}
+          {isRegister
+            ? "User accounts can register here. Municipal and admin accounts are created by an administrator."
+            : isAdmin
+              ? "Only an authorized administrator account can access waste order approvals."
+              : "Use the email and password linked to your account."}
         </p>
         <form className="mt-7 space-y-4" onSubmit={submit}>
           {isRegister && (
@@ -237,17 +265,27 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
           )}
           <label className="field-label">
             Email address
-            <input className="field-input" type="email" name="email" autoComplete="email" maxLength={254} required />
+            <input className="field-input" type="email" name="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={254} required />
           </label>
           <label className="field-label">
             Password
-            <input className="field-input" type="password" name="password" autoComplete={isRegister ? "new-password" : "current-password"} minLength={8} maxLength={72} required />
+            <input className="field-input" type="password" name="password" autoComplete={isRegister ? "new-password" : "current-password"} value={password} onChange={(event) => setPassword(event.target.value)} minLength={8} maxLength={72} required />
             {isRegister && <span className="mt-1 text-xs font-normal text-slate-500">Use at least 8 characters.</span>}
           </label>
           {errorMessage && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">{errorMessage}</p>}
           <button className="button-primary w-full py-3" type="submit" disabled={mutation.isPending}>
             {mutation.isPending ? "Please wait…" : isRegister ? "Create account" : "Sign in"}
           </button>
+          {!isRegister && import.meta.env.DEV && (
+            <div className="grid grid-cols-2 gap-3">
+              <button className="button-secondary w-full py-2.5" type="button" onClick={() => fillDemoAccount("user")}>
+                User
+              </button>
+              <button className="button-secondary w-full py-2.5" type="button" onClick={() => fillDemoAccount("admin")}>
+                Admin
+              </button>
+            </div>
+          )}
           <p className="text-center text-sm text-slate-600">
             {isRegister ? "Already have an account?" : "New to RecycleConnect?"}{" "}
             <Link className="font-semibold text-leaf underline-offset-2 hover:underline" to={isRegister ? "/login" : "/register"}>

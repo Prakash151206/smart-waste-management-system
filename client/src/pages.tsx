@@ -11,13 +11,12 @@ import { HouseholdWidgets } from "./addons/household-widgets/HouseholdWidgets";
 import { PickupFeedback } from "./addons/notifications-feedback/PickupFeedback";
 import { GeminiPhotoClassifier } from "./addons/gemini-classifier/GeminiPhotoClassifier";
 import { LocationPinControls, LocationPinMarker } from "./addons/location-pin/LocationPin";
-import type { Pickup, PickupStatus, Reward, User, WasteCategory } from "./types";
+import type { MunicipalOffice, Pickup, PickupStatus, Reward, User, WasteCategory } from "./types";
 
 const roleLabels: Record<User["role"], string> = {
-  HOUSEHOLD: "Household",
-  COLLECTOR: "Collector",
-  CENTER: "Recycling center",
-  ADMIN: "Municipal administrator"
+  USER: "User",
+  MUNICIPAL: "Municipal officer",
+  ADMIN: "Administrator"
 };
 const statusLabels: Record<PickupStatus, string> = {
   REQUESTED: "Requested",
@@ -91,29 +90,43 @@ function PickupCard({ pickup }: { pickup: Pickup }) {
 
 export function HomePage({ user }: { user: User }) {
   const pickups = useQuery({ queryKey: ["pickups"], queryFn: api.pickups });
-  const profile = useQuery({ queryKey: ["profile"], queryFn: api.profile, enabled: user.role === "HOUSEHOLD" });
+  const profile = useQuery({ queryKey: ["profile"], queryFn: api.profile, enabled: user.role === "USER" });
   const mine = pickups.data?.pickups ?? [];
   return (
     <main className="page-shell py-10 sm:py-14">
-      <div className="rounded-3xl bg-forest p-7 text-white sm:p-10">
-        <p className="text-sm font-semibold text-emerald-200">{roleLabels[user.role]} account</p>
-        <h1 className="mt-2 text-3xl font-bold sm:text-4xl">Welcome, {user.fullName}</h1>
-        <p className="mt-3 text-emerald-50/90">Your local recycling activity, all in one place.</p>
-        {user.role === "HOUSEHOLD" && <p className="mt-5 text-sm">Points balance: <strong>{(profile.data?.user.pointsBalance ?? user.pointsBalance ?? 0).toFixed(2)}</strong></p>}
+      <div className="relative overflow-hidden rounded-3xl bg-[linear-gradient(135deg,#174c35_0%,#246343_58%,#65a876_100%)] p-7 text-white shadow-xl shadow-emerald-950/10 sm:p-10">
+        <div className="absolute -right-16 -top-20 h-64 w-64 rounded-full border-[48px] border-white/10" aria-hidden="true" />
+        <div className="relative">
+          <p className="text-sm font-semibold text-emerald-200">{roleLabels[user.role]} account</p>
+          <h1 className="mt-2 text-3xl font-bold sm:text-4xl">Welcome, {user.fullName}</h1>
+          <p className="mt-3 max-w-xl text-emerald-50/90">Your local recycling activity, all in one place.</p>
+          {user.role === "USER" && (
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link className="inline-flex items-center rounded-xl bg-white px-4 py-2.5 font-semibold text-forest shadow-sm" to="/pickup/new">Schedule a pickup</Link>
+              <Link className="inline-flex items-center rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 font-semibold" to="/guide">Identify waste</Link>
+              <span className="inline-flex items-center rounded-xl border border-white/15 px-4 py-2 text-sm">Points: <strong className="ml-1">{(profile.data?.user.pointsBalance ?? user.pointsBalance ?? 0).toFixed(2)}</strong></span>
+            </div>
+          )}
+          {user.role === "ADMIN" && (
+            <Link className="mt-6 inline-flex rounded-xl bg-white px-4 py-2.5 font-semibold text-forest shadow-sm" to="/municipality/requests">
+              Review public waste orders
+            </Link>
+          )}
+        </div>
       </div>
-      {user.role === "HOUSEHOLD" && profile.isError && <p className="mt-4 text-sm text-red-800" role="alert">Couldn’t load your current points balance. <button className="font-semibold underline" onClick={() => void profile.refetch()}>Retry</button></p>}
-      {user.role === "HOUSEHOLD" && <HouseholdWidgets pickups={mine} />}
+      {user.role === "USER" && profile.isError && <p className="mt-4 text-sm text-red-800" role="alert">Couldn’t load your current points balance. <button className="font-semibold underline" onClick={() => void profile.refetch()}>Retry</button></p>}
+      {user.role === "USER" && <HouseholdWidgets pickups={mine} />}
       <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-bold text-forest">{user.role === "HOUSEHOLD" ? "Your pickups" : "Recent activity"}</h2>
-        {user.role === "HOUSEHOLD" && <Link className="button-primary px-4 py-2.5" to="/pickup/new">Schedule pickup</Link>}
+        <h2 className="text-xl font-bold text-forest">{user.role === "USER" ? "Your pickups" : "Recent activity"}</h2>
+        {user.role === "USER" && <Link className="button-primary px-4 py-2.5" to="/pickup/new">Schedule pickup</Link>}
       </div>
       <div className="mt-4 space-y-3">
         <DataState loading={pickups.isPending} error={pickups.error} empty={!pickups.isPending && !pickups.error && mine.length === 0} retry={() => void pickups.refetch()} />
         {mine.slice(0, 6).map((pickup) => <PickupCard key={pickup.id} pickup={pickup} />)}
       </div>
-      {user.role === "HOUSEHOLD" && (
+      {user.role === "USER" && (
         <div className="mt-8 grid gap-4 sm:grid-cols-2">
-          <Link to="/guide" className="rounded-2xl border border-emerald-950/10 bg-white p-5 hover:border-leaf/50"><h3 className="font-bold text-forest">Waste guide</h3><p className="mt-1 text-sm text-slate-600">Find how to prepare everyday items.</p></Link>
+          <Link to="/guide" className="rounded-2xl border border-emerald-950/10 bg-white p-5 hover:border-leaf/50"><h3 className="font-bold text-forest">Guide</h3><p className="mt-1 text-sm text-slate-600">Find how to prepare everyday items.</p></Link>
           <Link to="/rewards" className="rounded-2xl border border-emerald-950/10 bg-white p-5 hover:border-leaf/50"><h3 className="font-bold text-forest">Rewards</h3><p className="mt-1 text-sm text-slate-600">View your balance and redeem points.</p></Link>
         </div>
       )}
@@ -370,8 +383,8 @@ export function PickupDetailsPage({ user }: { user: User }) {
               ))}
             </ol>
           </Panel>
-          <PickupFeedback pickupId={id} enabled={user.role === "HOUSEHOLD" && item.status === "VERIFIED"} />
-          {user.role === "HOUSEHOLD" && ["REQUESTED", "ASSIGNED"].includes(item.status) && (
+          <PickupFeedback pickupId={id} enabled={user.role === "USER" && item.status === "VERIFIED"} />
+          {user.role === "USER" && ["REQUESTED", "ASSIGNED"].includes(item.status) && (
             <Panel className="mt-5">
               <h2 className="mb-4 text-lg font-bold text-forest">Change this pickup</h2>
               <div className="flex flex-wrap gap-3">
@@ -400,7 +413,7 @@ export function WasteGuidePage() {
   const guide = useQuery({ queryKey: ["guide", query, categoryId], queryFn: () => api.guide(query, categoryId) });
   return (
     <main className="page-shell py-10">
-      <PageTitle eyebrow="Learn" title="Waste guide" description="Search common household items to see their category and how to prepare them. Classification is based on the local guide." />
+      <PageTitle eyebrow="Learn" title="Guide" description="Search common household items to see their category and how to prepare them. Classification is based on the local guide." />
       <Panel>
         <div className="grid gap-3 sm:grid-cols-[1fr_15rem]">
           <label className="field-label">Search items<input className="field-input" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Try “milk packet”" /></label>
@@ -596,15 +609,17 @@ function AdminPickupAssignment({ pickup, collectors, centers }: { pickup: Pickup
 
 function AdminAccountForm() {
   const queryClient = useQueryClient();
-  const [role, setRole] = useState<"COLLECTOR" | "CENTER" | "ADMIN">("COLLECTOR");
+  const [role, setRole] = useState<"MUNICIPAL" | "ADMIN">("MUNICIPAL");
   const [message, setMessage] = useState("");
+  const offices = useQuery({ queryKey: ["municipal-offices"], queryFn: api.municipalOffices });
+  const [officeId, setOfficeId] = useState("");
   const create = useMutation({
     mutationFn: (form: FormData) => api.createUser({
       fullName: String(form.get("fullName")),
       email: String(form.get("email")),
       password: String(form.get("password")),
       role,
-      ...(role === "CENTER" ? { centerName: String(form.get("centerName")) } : {})
+      ...(role === "MUNICIPAL" && officeId ? { municipalOfficeId: officeId } : {})
     }),
     onSuccess: async () => {
       setMessage("Account created.");
@@ -620,9 +635,9 @@ function AdminAccountForm() {
     <Panel>
       <h2 className="mb-4 font-bold text-forest">Create staff account</h2>
       <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); create.mutate(new FormData(event.currentTarget)); }}>
-        <label className="field-label">Role<select className="field-input" value={role} onChange={(event) => setRole(event.target.value as typeof role)}><option value="COLLECTOR">Collector</option><option value="CENTER">Recycling center manager</option><option value="ADMIN">Administrator</option></select></label>
+        <label className="field-label">Role<select className="field-input" value={role} onChange={(event) => setRole(event.target.value as typeof role)}><option value="MUNICIPAL">Municipal officer</option><option value="ADMIN">Administrator</option></select></label>
+        {role === "MUNICIPAL" && <label className="field-label">Municipal office<select className="field-input" value={officeId} onChange={(event) => setOfficeId(event.target.value)} required><option value="">Select local office</option>{offices.data?.offices.filter((office) => office.isActive).map((office) => <option key={office.id} value={office.id}>{office.name}</option>)}</select></label>}
         <label className="field-label">Full name<input className="field-input" name="fullName" minLength={2} maxLength={100} required /></label>
-        {role === "CENTER" && <label className="field-label">Center name<input className="field-input" name="centerName" minLength={2} maxLength={120} required /></label>}
         <label className="field-label">Email<input className="field-input" type="email" name="email" required /></label>
         <label className="field-label">Temporary password<input className="field-input" type="password" name="password" minLength={8} maxLength={72} required /></label>
         <button className="button-primary py-2.5" disabled={create.isPending}>{create.isPending ? "Creating…" : "Create account"}</button>
@@ -645,6 +660,149 @@ function AdminUserRow({ user, currentUserId }: { user: User; currentUserId: stri
       <td className="px-3 py-3 text-sm">{user.isActive === false ? "Inactive" : "Active"}</td>
       <td className="px-3 py-3 text-right"><button className="text-sm font-semibold text-leaf underline" disabled={update.isPending || user.id === currentUserId} onClick={() => update.mutate(user.isActive === false)}>{user.id === currentUserId ? "Current account" : user.isActive === false ? "Activate" : "Deactivate"}</button>{update.error && <p className="text-left text-xs text-red-800" role="alert">{update.error.message}</p>}</td>
     </tr>
+  );
+}
+
+function RoleManagement({ users, currentUserId }: { users: User[]; currentUserId: string }) {
+  const queryClient = useQueryClient();
+  const offices = useQuery({ queryKey: ["municipal-offices"], queryFn: api.municipalOffices });
+  const [editingId, setEditingId] = useState("");
+  const [role, setRole] = useState<"USER" | "MUNICIPAL" | "ADMIN">("USER");
+  const [officeId, setOfficeId] = useState("");
+  const [message, setMessage] = useState("");
+  const save = useMutation({
+    mutationFn: (form: FormData) => {
+      const password = String(form.get("password") || "");
+      return api.updateUser(editingId, {
+        fullName: String(form.get("fullName")),
+        email: String(form.get("email")),
+        role,
+        ...(role === "MUNICIPAL" && officeId ? { municipalOfficeId: officeId } : role !== "MUNICIPAL" ? { municipalOfficeId: null } : {}),
+        ...(password ? { password } : {})
+      });
+    },
+    onSuccess: async () => {
+      setMessage("User details updated.");
+      setEditingId("");
+      await queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+      await queryClient.invalidateQueries({ queryKey: ["admin-summary"] });
+    },
+    onError: (error: Error) => setMessage(error.message)
+  });
+  const remove = useMutation({
+    mutationFn: api.deleteUser,
+    onSuccess: async () => {
+      setMessage("User deleted.");
+      await queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+      await queryClient.invalidateQueries({ queryKey: ["admin-summary"] });
+    },
+    onError: (error: Error) => setMessage(error.message)
+  });
+  const editing = users.find((account) => account.id === editingId);
+
+  return (
+    <Panel>
+      <h2 className="mb-4 font-bold text-forest">Role management</h2>
+      {editing ? (
+        <form className="mb-5 grid gap-3 rounded-xl border border-emerald-100 bg-emerald-50/40 p-4 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); save.mutate(new FormData(event.currentTarget)); }}>
+          <label className="field-label">Full name<input className="field-input" name="fullName" defaultValue={editing.fullName} minLength={2} maxLength={100} required /></label>
+          <label className="field-label">Email<input className="field-input" name="email" type="email" defaultValue={editing.email} required /></label>
+          <label className="field-label">Role<select className="field-input" value={role} onChange={(event) => setRole(event.target.value as typeof role)}><option value="USER">User</option><option value="MUNICIPAL">Municipal officer</option><option value="ADMIN">Administrator</option></select></label>
+          {role === "MUNICIPAL" && <label className="field-label">Municipal office<select className="field-input" value={officeId} onChange={(event) => setOfficeId(event.target.value)} required><option value="">Select local office</option>{offices.data?.offices.filter((office) => office.isActive).map((office) => <option key={office.id} value={office.id}>{office.name}</option>)}</select></label>}
+          <label className="field-label">New password <span className="font-normal">(optional)</span><input className="field-input" name="password" type="password" minLength={8} maxLength={72} /></label>
+          <div className="flex gap-2 sm:col-span-2"><button className="button-primary px-4 py-2" disabled={save.isPending}>Save changes</button><button className="button-secondary px-4 py-2" type="button" onClick={() => setEditingId("")}>Cancel</button></div>
+        </form>
+      ) : null}
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[38rem] text-left">
+          <thead><tr className="text-xs uppercase tracking-wide text-slate-500"><th className="px-3 pb-2">User details</th><th className="px-3 pb-2">Role</th><th className="px-3 pb-2">Status</th><th className="px-3 pb-2 text-right">Actions</th></tr></thead>
+          <tbody>{users.map((account) => (
+            <tr className="border-t border-slate-100" key={account.id}>
+              <td className="px-3 py-3"><strong className="text-forest">{account.fullName}</strong><span className="block text-xs text-slate-500">{account.email}</span></td>
+              <td className="px-3 py-3 text-sm">{roleLabels[account.role]}</td>
+              <td className="px-3 py-3 text-sm">{account.isActive === false ? "Inactive" : "Active"}</td>
+              <td className="px-3 py-3">
+                <div className="flex justify-end gap-3">
+                  <button className="text-sm font-semibold text-leaf underline" type="button" onClick={() => { setEditingId(account.id); setRole(account.role); setOfficeId(account.municipalOfficeId ?? ""); setMessage(""); }}>Edit</button>
+                  <button className="text-sm font-semibold text-red-700 underline" type="button" disabled={remove.isPending || account.id === currentUserId} onClick={() => { if (window.confirm(`Delete ${account.fullName}?`)) remove.mutate(account.id); }}>{account.id === currentUserId ? "Current account" : "Delete"}</button>
+                </div>
+              </td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+      {message && <p className="mt-3 text-sm text-slate-700" role="status">{message}</p>}
+    </Panel>
+  );
+}
+
+function MunicipalOfficeManagement() {
+  const queryClient = useQueryClient();
+  const offices = useQuery({ queryKey: ["municipal-offices"], queryFn: api.municipalOffices });
+  const [editing, setEditing] = useState<MunicipalOffice | null>(null);
+  const [message, setMessage] = useState("");
+  const save = useMutation({
+    mutationFn: (form: FormData) => {
+      const input = {
+        name: String(form.get("name")),
+        department: String(form.get("department")),
+        address: String(form.get("address")),
+        phone: String(form.get("phone")),
+        email: String(form.get("email")),
+        isActive: String(form.get("isActive")) === "true"
+      };
+      return editing ? api.updateMunicipalOffice(editing.id, input) : api.createMunicipalOffice(input);
+    },
+    onSuccess: async () => {
+      setMessage(editing ? "Municipal office updated." : "Municipal office added.");
+      setEditing(null);
+      await queryClient.invalidateQueries({ queryKey: ["municipal-offices"] });
+    },
+    onError: (error: Error) => setMessage(error.message)
+  });
+  const remove = useMutation({
+    mutationFn: api.deleteMunicipalOffice,
+    onSuccess: async () => {
+      setMessage("Municipal office deleted.");
+      await queryClient.invalidateQueries({ queryKey: ["municipal-offices"] });
+    },
+    onError: (error: Error) => setMessage(error.message)
+  });
+
+  return (
+    <div className="grid gap-5 lg:grid-cols-[0.85fr_1.15fr]">
+      <Panel>
+        <h2 className="mb-4 font-bold text-forest">{editing ? "Edit municipal office" : "Add municipal office"}</h2>
+        <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); save.mutate(new FormData(event.currentTarget)); }}>
+          <label className="field-label">Office name<input className="field-input" name="name" defaultValue={editing?.name ?? ""} minLength={2} maxLength={120} required /></label>
+          <label className="field-label">Department<input className="field-input" name="department" defaultValue={editing?.department ?? "Waste & Sanitation Department"} minLength={2} maxLength={120} required /></label>
+          <label className="field-label">Address<textarea className="field-input" name="address" defaultValue={editing?.address ?? ""} minLength={3} maxLength={300} required /></label>
+          <label className="field-label">Phone<input className="field-input" name="phone" defaultValue={editing?.phone ?? ""} minLength={7} maxLength={30} required /></label>
+          <label className="field-label">Official email<input className="field-input" name="email" type="email" defaultValue={editing?.email ?? ""} required /></label>
+          <label className="field-label">Status<select className="field-input" name="isActive" defaultValue={editing?.isActive === false ? "false" : "true"}><option value="true">Active</option><option value="false">Inactive</option></select></label>
+          <div className="flex gap-2"><button className="button-primary px-4 py-2" disabled={save.isPending}>{save.isPending ? "Saving…" : editing ? "Save office" : "Add office"}</button>{editing && <button className="button-secondary px-4 py-2" type="button" onClick={() => setEditing(null)}>Cancel</button>}</div>
+        </form>
+      </Panel>
+      <Panel>
+        <h2 className="mb-4 font-bold text-forest">Municipal office details</h2>
+        <DataState loading={offices.isPending} error={offices.error} empty={!!offices.data && !offices.data.offices.length} retry={() => void offices.refetch()} />
+        <div className="space-y-3">
+          {offices.data?.offices.map((office) => (
+            <article className="rounded-xl border border-emerald-950/10 p-4" key={office.id}>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div><h3 className="font-bold text-forest">{office.name}</h3><p className="text-sm text-slate-600">{office.department}</p></div>
+                <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${office.isActive ? "bg-emerald-100 text-emerald-900" : "bg-slate-200 text-slate-700"}`}>{office.isActive ? "Active" : "Inactive"}</span>
+              </div>
+              <p className="mt-2 text-sm text-slate-600">{office.address}</p>
+              <p className="mt-1 text-sm text-slate-600">{office.phone} · {office.email}</p>
+              <p className="mt-2 text-xs text-slate-500">{office._count?.users ?? 0} linked municipal officers</p>
+              <div className="mt-3 flex gap-3"><button className="text-sm font-semibold text-leaf underline" type="button" onClick={() => setEditing(office)}>Edit</button><button className="text-sm font-semibold text-red-700 underline" type="button" disabled={remove.isPending} onClick={() => { if (window.confirm(`Delete ${office.name}?`)) remove.mutate(office.id); }}>Delete</button></div>
+            </article>
+          ))}
+        </div>
+      </Panel>
+      {message && <p className="text-sm text-slate-700 lg:col-span-2" role="status">{message}</p>}
+    </div>
   );
 }
 
@@ -697,6 +855,7 @@ export function AdminDashboardPage({ user }: { user: User }) {
   const [from, setFrom] = useState(new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10));
   const [to, setTo] = useState(new Date().toISOString().slice(0, 10));
   const [area, setArea] = useState("");
+  const [managementTab, setManagementTab] = useState<"roles" | "offices" | "program">("roles");
   const filters = { from, to, area };
   return (
     <main className="page-shell py-10">
@@ -717,13 +876,22 @@ export function AdminDashboardPage({ user }: { user: User }) {
       </div>
       <h2 className="mb-3 mt-9 text-xl font-bold text-forest">Program management</h2>
       <DataState loading={summary.isPending} error={summary.error} retry={() => void summary.refetch()} />
-      <div className="mb-4 grid gap-3 sm:grid-cols-3"><Panel><p className="text-sm text-slate-600">Household accounts</p><p className="mt-1 text-2xl font-bold text-forest">{summary.data?.usersByRole.HOUSEHOLD ?? 0}</p></Panel><Panel><p className="text-sm text-slate-600">Collectors</p><p className="mt-1 text-2xl font-bold text-forest">{summary.data?.usersByRole.COLLECTOR ?? 0}</p></Panel><Panel><p className="text-sm text-slate-600">Recycling centers</p><p className="mt-1 text-2xl font-bold text-forest">{summary.data?.usersByRole.CENTER ?? 0}</p></Panel></div>
-      <Panel className="mb-5">
-        <h2 className="mb-3 font-bold text-forest">User accounts</h2>
+      <div className="mb-4 grid gap-3 sm:grid-cols-3"><Panel><p className="text-sm text-slate-600">User accounts</p><p className="mt-1 text-2xl font-bold text-forest">{summary.data?.usersByRole.USER ?? 0}</p></Panel><Panel><p className="text-sm text-slate-600">Municipal officers</p><p className="mt-1 text-2xl font-bold text-forest">{summary.data?.usersByRole.MUNICIPAL ?? 0}</p></Panel><Panel><p className="text-sm text-slate-600">Administrators</p><p className="mt-1 text-2xl font-bold text-forest">{summary.data?.usersByRole.ADMIN ?? 0}</p></Panel></div>
+      <div className="mb-5 flex flex-wrap gap-2 rounded-2xl border border-emerald-950/10 bg-white p-2">
+        {([
+          ["roles", "Role management"],
+          ["offices", "Municipal office details"],
+          ["program", "Accounts & rewards"]
+        ] as const).map(([tab, label]) => (
+          <button key={tab} type="button" className={`rounded-xl px-4 py-2 text-sm font-semibold ${managementTab === tab ? "bg-mint text-forest" : "text-slate-600 hover:bg-slate-50"}`} onClick={() => setManagementTab(tab)}>{label}</button>
+        ))}
+      </div>
+      {managementTab === "roles" && (
         <DataState loading={users.isPending} error={users.error} empty={!!users.data && !users.data.users.length} retry={() => void users.refetch()} />
-        {users.data?.users.length ? <div className="overflow-x-auto"><table className="w-full min-w-[36rem] text-left"><thead><tr className="text-xs uppercase tracking-wide text-slate-500"><th className="px-3 pb-2">Account</th><th className="px-3 pb-2">Role</th><th className="px-3 pb-2">State</th><th className="px-3 pb-2 text-right">Action</th></tr></thead><tbody>{users.data.users.map((account) => <AdminUserRow key={account.id} user={account} currentUserId={user.id} />)}</tbody></table></div> : null}
-      </Panel>
-      <div className="space-y-5"><AdminAccountForm /><AdminRatesRewards /></div>
+      )}
+      {managementTab === "roles" && users.data && <RoleManagement users={users.data.users} currentUserId={user.id} />}
+      {managementTab === "offices" && <MunicipalOfficeManagement />}
+      {managementTab === "program" && <div className="space-y-5"><AdminAccountForm /><AdminRatesRewards /></div>}
     </main>
   );
 }
@@ -765,7 +933,7 @@ export function ProfilePage() {
                 <p className="text-sm text-slate-600">Role: {roleLabels[user.role]}</p>
                 <button className="button-primary px-4 py-2" disabled={update.isPending}>Save profile</button>
               </form>
-              {user.role === "HOUSEHOLD" && (
+              {user.role === "USER" && (
                 <label className="mt-4 flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-700">
                   <input className="mt-0.5" type="checkbox" checked={user.leaderboardOptIn ?? false} disabled={update.isPending} onChange={(event) => update.mutate({ leaderboardOptIn: event.target.checked })} />
                   <span><strong>Opt in to the community leaderboard</strong><span className="mt-1 block">Your name and points balance will be visible to signed-in households. You can opt out at any time.</span></span>

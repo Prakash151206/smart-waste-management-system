@@ -1,10 +1,29 @@
 import { Router } from "express";
 import { z } from "zod";
+import bcrypt from "bcryptjs";
 import { authenticate, requireRole } from "../auth";
 import { prisma } from "../db";
 import { routeParam } from "./utils";
 
 export const adminRouter = Router();
+
+const accountUpdateSchema = z.object({
+  fullName: z.string().trim().min(2).max(100).optional(),
+  email: z.string().trim().email().max(254).optional(),
+  role: z.enum(["USER", "MUNICIPAL", "ADMIN"]).optional(),
+  isActive: z.boolean().optional(),
+  password: z.string().min(8).max(72).optional(),
+  municipalOfficeId: z.string().nullable().optional()
+});
+
+const officeSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  department: z.string().trim().min(2).max(120),
+  address: z.string().trim().min(3).max(300),
+  phone: z.string().trim().min(7).max(30),
+  email: z.string().trim().email().max(254),
+  isActive: z.boolean().optional()
+});
 
 function validDate(value: string) {
   const parsed = new Date(`${value}T00:00:00.000Z`);
@@ -42,7 +61,7 @@ async function getReportData(from?: string, to?: string, area?: string) {
     prisma.pickupRequest.count({ where: { ...pickupFilter, status: { in: ["REQUESTED", "ASSIGNED"] } } }),
     prisma.user.count({
       where: {
-        role: "HOUSEHOLD",
+        role: "USER",
         householdPickups: { some: pickupFilter }
       }
     }),
@@ -111,14 +130,14 @@ adminRouter.get("/reports.csv", authenticate, requireRole("ADMIN"), async (reque
 
 adminRouter.get("/users", authenticate, requireRole("ADMIN"), async (request, response, next) => {
   const role = request.query.role;
-  if (role !== undefined && !["HOUSEHOLD", "COLLECTOR", "CENTER", "ADMIN"].includes(String(role))) {
+  if (role !== undefined && !["USER", "MUNICIPAL", "ADMIN"].includes(String(role))) {
     response.status(400).json({ error: "Invalid user role filter." });
     return;
   }
   try {
     const users = await prisma.user.findMany({
       where: role ? { role: String(role) } : {},
-      select: { id: true, fullName: true, email: true, role: true, isActive: true, pointsBalance: true, createdAt: true },
+      select: { id: true, fullName: true, email: true, role: true, isActive: true, pointsBalance: true, municipalOfficeId: true, createdAt: true },
       orderBy: { createdAt: "desc" },
       take: 500
     });
@@ -162,6 +181,119 @@ adminRouter.patch("/users/:id/active", authenticate, requireRole("ADMIN"), async
   }
 });
 
+adminRouter.patch("/users/:id", authenticate, requireRole("ADMIN"), async (request, response, next) => {
+  const parsed = accountUpdateSchema.safeParse(request.body);
+  if (!parsed.success) {
+    response.status(400).json({ error: "Invalid account details." });
+    return;
+  }
+  const id = routeParam(request, "id");
+  if (id === request.user!.id && parsed.data.role && parsed.data.role !== "ADMIN") {
+    response.status(409).json({ error: "You cannot change your own administrator role." });
+    return;
+  }
+  if (id === request.user!.id && parsed.data.isActive === false) {
+    response.status(409).json({ error: "You cannot deactivate your own administrator account." });
+    return;
+  }
+  try {
+    const passwordHash = parsed.data.password ? await bcrypt.hash(parsed.data.password, 12) : undefined;
+    const updated = await prisma.user.update({
+      where: { id },
+      data: {
+        ...(parsed.data.fullName ? { fullName: parsed.data.fullName } : {}),
+        ...(parsed.data.email ? { email: parsed.data.email.toLowerCase() } : {}),
+        ...(parsed.data.role ? { role: parsed.data.role } : {}),
+        ...(parsed.data.isActive !== undefined ? { isActive: parsed.data.isActive } : {}),
+        ...(passwordHash ? { passwordHash } : {}),
+          ...(parsed.data.municipalOfficeId !== undefined ? { municipalOfficeId: parsed.data.municipalOfficeId } : {})
+      },
+      select: { id: true, fullName: true, email: true, role: true, isActive: true }
+    });
+    response.json({ user: updated, message: "User account updated." });
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      response.status(400).json({ error: "Invalid account details." });
+      return;
+    }
+    if (error instanceof Error && "code" in error && error.code === "P2002") {
+      response.status(409).json({ error: "An account with this email already exists." });
+      return;
+    }
+    next(error);
+  }
+});
+
+adminRouter.delete("/users/:id", authenticate, requireRole("ADMIN"), async (request, response, next) => {
+  const id = routeParam(request, "id");
+  if (id === request.user!.id) {
+    response.status(409).json({ error: "You cannot delete your own administrator account." });
+    return;
+  }
+  try {
+    await prisma.user.delete({ where: { id } });
+    response.json({ message: "User account deleted." });
+  } catch (error) {
+    if (error instanceof Error && "code" in error && (error.code === "P2003" || error.code === "P2014")) {
+      response.status(409).json({ error: "This account has connected records. Deactivate it instead." });
+      return;
+    }
+    next(error);
+  }
+});
+
+adminRouter.get("/offices", authenticate, requireRole("ADMIN"), async (_request, response, next) => {
+  try {
+    const offices = await prisma.municipalOffice.findMany({
+      include: { _count: { select: { users: true } } },
+      orderBy: { name: "asc" }
+    });
+    response.json({ offices });
+  } catch (error) {
+    next(error);
+  }
+});
+
+adminRouter.post("/offices", authenticate, requireRole("ADMIN"), async (request, response, next) => {
+  const parsed = officeSchema.safeParse(request.body);
+  if (!parsed.success) {
+    response.status(400).json({ error: "Enter valid municipal office details." });
+    return;
+  }
+  try {
+    const office = await prisma.municipalOffice.create({ data: parsed.data });
+    response.status(201).json({ office, message: "Municipal office added." });
+  } catch (error) {
+    next(error);
+  }
+});
+
+adminRouter.patch("/offices/:id", authenticate, requireRole("ADMIN"), async (request, response, next) => {
+  const parsed = officeSchema.partial().safeParse(request.body);
+  if (!parsed.success) {
+    response.status(400).json({ error: "Enter valid municipal office details." });
+    return;
+  }
+  try {
+    const office = await prisma.municipalOffice.update({
+      where: { id: routeParam(request, "id") },
+      data: parsed.data
+    });
+    response.json({ office, message: "Municipal office updated." });
+  } catch (error) {
+    next(error);
+  }
+});
+
+adminRouter.delete("/offices/:id", authenticate, requireRole("ADMIN"), async (request, response, next) => {
+  try {
+    await prisma.municipalOffice.delete({ where: { id: routeParam(request, "id") } });
+    response.json({ message: "Municipal office deleted." });
+  } catch (error) {
+    next(error);
+  }
+});
+
 adminRouter.patch("/categories/:id/rate", authenticate, requireRole("ADMIN"), async (request, response, next) => {
   const parsed = z.object({ pointRate: z.number().min(0).max(1000) }).safeParse(request.body);
   if (!parsed.success) {
@@ -186,7 +318,7 @@ adminRouter.patch("/categories/:id/rate", authenticate, requireRole("ADMIN"), as
 adminRouter.get("/collectors", authenticate, requireRole("ADMIN"), async (_request, response, next) => {
   try {
     const collectors = await prisma.user.findMany({
-      where: { role: "COLLECTOR" },
+      where: { role: "MUNICIPAL" },
       select: { id: true, fullName: true, email: true },
       orderBy: { fullName: "asc" }
     });

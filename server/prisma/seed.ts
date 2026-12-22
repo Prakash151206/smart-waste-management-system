@@ -64,9 +64,8 @@ async function seed() {
   }
 
   const accounts = [
-    { fullName: "Demo Household", email: "household@recycleconnect.local", role: "HOUSEHOLD" },
-    { fullName: "Demo Collector", email: "collector@recycleconnect.local", role: "COLLECTOR" },
-    { fullName: "Demo Center Manager", email: "center@recycleconnect.local", role: "CENTER" },
+    { fullName: "Demo User", email: "household@recycleconnect.local", role: "USER" },
+    { fullName: "Demo Municipal Officer", email: "municipal@recycleconnect.local", role: "MUNICIPAL" },
     { fullName: "Demo Administrator", email: "admin@recycleconnect.local", role: "ADMIN" }
   ];
 
@@ -77,7 +76,13 @@ async function seed() {
       create: { ...account, passwordHash }
     });
 
-    if (account.role === "CENTER") {
+    if (account.role === "MUNICIPAL") {
+      const office = await prisma.municipalOffice.upsert({
+        where: { id: "seed-municipal-office" },
+        update: { name: "Local Municipal Office", department: "Waste & Sanitation Department", address: "1 Civic Center Road", phone: "+91-1800-100-200", email: "municipaloffice@recycleconnect.local" },
+        create: { id: "seed-municipal-office", name: "Local Municipal Office", department: "Waste & Sanitation Department", address: "1 Civic Center Road", phone: "+91-1800-100-200", email: "municipaloffice@recycleconnect.local" }
+      });
+      await prisma.user.update({ where: { id: user.id }, data: { municipalOfficeId: office.id } });
       const center = await prisma.recyclingCenter.upsert({
         where: { managerId: user.id },
         update: { name: "RecycleConnect Demonstration Center" },

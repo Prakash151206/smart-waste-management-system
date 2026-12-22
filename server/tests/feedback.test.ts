@@ -34,10 +34,10 @@ describe("pickup feedback add-on", () => {
 
     const passwordHash = await bcrypt.hash(password, 4);
     const household = await prisma.user.create({
-      data: { fullName: "Feedback Household", email: "feedback@example.com", passwordHash, role: "HOUSEHOLD" }
+      data: { fullName: "Feedback User", email: "feedback@example.com", passwordHash, role: "USER" }
     });
     const otherHousehold = await prisma.user.create({
-      data: { fullName: "Other Household", email: "other-feedback@example.com", passwordHash, role: "HOUSEHOLD" }
+      data: { fullName: "Other User", email: "other-feedback@example.com", passwordHash, role: "USER" }
     });
     const address = await prisma.address.create({
       data: { userId: household.id, label: "Home", street: "1 Green Street", area: "Northside", city: "Greenville", postalCode: "12345" }

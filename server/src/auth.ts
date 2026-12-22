@@ -36,16 +36,24 @@ export async function authenticate(request: Request, response: Response, next: N
       where: { id: decoded.sub },
       select: { id: true, fullName: true, email: true, role: true, isActive: true, createdAt: true }
     });
-    if (!user || !user.isActive || !isUserRole(user.role)) {
+    if (!user || !user.isActive) {
       response.status(401).json({ error: "Invalid session." });
       return;
+    }
+    const normalizedRole = normalizeLegacyRole(user.role);
+    if (!normalizedRole) {
+      response.status(401).json({ error: "Invalid session." });
+      return;
+    }
+    if (normalizedRole !== user.role) {
+      await prisma.user.update({ where: { id: user.id }, data: { role: normalizedRole } });
     }
 
     request.user = {
       id: user.id,
       fullName: user.fullName,
       email: user.email,
-      role: user.role,
+      role: normalizedRole,
       createdAt: user.createdAt
     };
     next();
@@ -72,6 +80,13 @@ export function requireRole(...roles: UserRole[]) {
   };
 }
 
+export function normalizeLegacyRole(role: string): UserRole | null {
+  if (role === "HOUSEHOLD") return "USER";
+  if (role === "COLLECTOR" || role === "CENTER") return "MUNICIPAL";
+  if (role === "ADMIN" || role === "USER" || role === "MUNICIPAL") return role;
+  return null;
+}
+
 function isUserRole(role: string): role is UserRole {
-  return role === "HOUSEHOLD" || role === "COLLECTOR" || role === "CENTER" || role === "ADMIN";
+  return normalizeLegacyRole(role) !== null;
 }

@@ -27,6 +27,23 @@ model User {
   redemptions        Redemption[]
   notifications      Notification[]
   municipalAcceptances MunicipalAcceptance[] @relation("MunicipalAcceptanceActor")
+  municipalOfficeId  String?
+  municipalOffice    MunicipalOffice?     @relation(fields: [municipalOfficeId], references: [id], onDelete: SetNull)
+}
+
+model MunicipalOffice {
+  id          String   @id @default(cuid())
+  name        String
+  department  String
+  address     String
+  phone       String
+  email       String
+  isActive    Boolean  @default(true)
+  users       User[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isActive])
 }
 
 model Address {

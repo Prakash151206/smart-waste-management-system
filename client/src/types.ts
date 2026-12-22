@@ -1,4 +1,4 @@
-export type UserRole = "HOUSEHOLD" | "COLLECTOR" | "CENTER" | "ADMIN";
+export type UserRole = "ADMIN" | "USER" | "MUNICIPAL";
 
 export interface User {
   id: string;
@@ -9,6 +9,7 @@ export interface User {
   pointsBalance?: number;
   leaderboardOptIn?: boolean;
   createdAt: string;
+  municipalOfficeId?: string | null;
 }
 
 export interface WasteCategory {
@@ -77,4 +78,17 @@ export interface NotificationItem {
   message: string;
   readAt: string | null;
   createdAt: string;
+}
+
+export interface MunicipalOffice {
+  id: string;
+  name: string;
+  department: string;
+  address: string;
+  phone: string;
+  email: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  _count?: { users: number };
 }

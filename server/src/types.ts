@@ -1,6 +1,6 @@
 import type { Request } from "express";
 
-export type UserRole = "HOUSEHOLD" | "COLLECTOR" | "CENTER" | "ADMIN";
+export type UserRole = "ADMIN" | "USER" | "MUNICIPAL";
 
 export interface AuthenticatedUser {
   id: string;

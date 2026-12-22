@@ -35,13 +35,13 @@ describe("pickup, verification, and reward workflows", () => {
 
     const passwordHash = await bcrypt.hash(password, 4);
     const household = await prisma.user.create({
-      data: { fullName: "Household One", email: "household1@example.com", passwordHash, role: "HOUSEHOLD" }
+      data: { fullName: "User One", email: "household1@example.com", passwordHash, role: "USER" }
     });
     const collector = await prisma.user.create({
-      data: { fullName: "Collector One", email: "collector1@example.com", passwordHash, role: "COLLECTOR" }
+      data: { fullName: "Municipal Officer", email: "collector1@example.com", passwordHash, role: "MUNICIPAL" }
     });
     const manager = await prisma.user.create({
-      data: { fullName: "Center Manager", email: "center1@example.com", passwordHash, role: "CENTER" }
+      data: { fullName: "Center Manager", email: "center1@example.com", passwordHash, role: "MUNICIPAL" }
     });
     await prisma.user.create({
       data: { fullName: "Administrator", email: "admin1@example.com", passwordHash, role: "ADMIN" }
@@ -237,7 +237,7 @@ describe("pickup, verification, and reward workflows", () => {
     });
     expect((await household.get("/api/notifications")).body.notifications).toHaveLength(1);
     const otherHousehold = await prisma.user.create({
-      data: { fullName: "Other Household", email: "other@example.com", passwordHash: await bcrypt.hash(password, 4), role: "HOUSEHOLD" }
+      data: { fullName: "Other User", email: "other@example.com", passwordHash: await bcrypt.hash(password, 4), role: "USER" }
     });
     const other = await signedIn(otherHousehold.email);
     expect((await other.get("/api/notifications")).body.notifications).toHaveLength(0);

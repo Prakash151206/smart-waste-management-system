@@ -62,20 +62,30 @@ export function GeminiPhotoClassifier() {
 
       {session.isPending && <p className="mt-4 text-sm text-slate-600" role="status">Checking your account…</p>}
       {session.isError && <p className="mt-4 text-sm text-red-800" role="alert">Couldn’t check your account. Refresh the page and try again.</p>}
-      {!session.isPending && !session.isError && user?.role !== "HOUSEHOLD" && (
+      {!session.isPending && !session.isError && user?.role !== "USER" && (
         <p className="mt-4 text-sm text-slate-600">
           Sign in with a household account to use photo identification.{" "}
           <Link className="font-semibold text-leaf underline" to="/login">Sign in</Link>
         </p>
       )}
-      {!session.isPending && !session.isError && user?.role === "HOUSEHOLD" && (
-        <div className="mt-4 grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+      {!session.isPending && !session.isError && user?.role === "USER" && (
+        <div
+          className="mt-4 rounded-2xl border border-dashed border-emerald-300 bg-emerald-50/40 p-4"
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={(event) => {
+            event.preventDefault();
+            choosePhoto(event.dataTransfer.files?.[0] ?? null);
+          }}
+        >
+          <p className="mb-3 text-sm font-semibold text-forest">Drop a clear waste photo here</p>
+          <div className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
           <label className="field-label">
             Choose a waste photo
             <input
               className="field-input"
               type="file"
               accept="image/jpeg,image/png,image/webp"
+              capture="environment"
               onChange={(event) => choosePhoto(event.currentTarget.files?.[0] ?? null)}
             />
           </label>
@@ -87,6 +97,7 @@ export function GeminiPhotoClassifier() {
           >
             {classify.isPending ? "Analyzing photo…" : "Identify waste"}
           </button>
+          </div>
         </div>
       )}
 

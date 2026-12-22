@@ -6,7 +6,7 @@ import express, { type ErrorRequestHandler } from "express";
 import { rateLimit } from "express-rate-limit";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
-import { authenticate, requireRole, setSessionCookie, sessionCookieName } from "./auth";
+import { authenticate, normalizeLegacyRole, requireRole, setSessionCookie, sessionCookieName } from "./auth";
 import { config } from "./config";
 import { prisma } from "./db";
 import type { AuthenticatedUser, UserRole } from "./types";
@@ -79,7 +79,7 @@ app.post(
           fullName: parsed.data.fullName,
           email: parsed.data.email,
           passwordHash,
-          role: "HOUSEHOLD"
+          role: "USER"
         },
         select: publicUserSelect
       });
@@ -110,16 +110,20 @@ app.post("/api/auth/login", loginLimiter, async (request, response, next) => {
       response.status(401).json({ error: "Email or password is incorrect." });
       return;
     }
-    if (!isUserRole(user.role)) {
+    const normalizedRole = normalizeLegacyRole(user.role);
+    if (!normalizedRole) {
       response.status(403).json({ error: "This account has an unsupported role." });
       return;
+    }
+    if (normalizedRole !== user.role) {
+      await prisma.user.update({ where: { id: user.id }, data: { role: normalizedRole } });
     }
 
     const publicUser: AuthenticatedUser = {
       id: user.id,
       fullName: user.fullName,
       email: user.email,
-      role: user.role,
+      role: normalizedRole,
       createdAt: user.createdAt
     };
     setSessionCookie(response, publicUser);
@@ -149,20 +153,14 @@ app.post("/api/users", authenticate, requireRole("ADMIN"), async (request, respo
       fullName: z.string().trim().min(2).max(100),
       email: emailSchema,
       password: passwordSchema,
-      role: z.literal("COLLECTOR")
+      role: z.literal("MUNICIPAL"),
+      municipalOfficeId: z.string().min(1).optional()
     }),
     z.object({
       fullName: z.string().trim().min(2).max(100),
       email: emailSchema,
       password: passwordSchema,
       role: z.literal("ADMIN")
-    }),
-    z.object({
-      fullName: z.string().trim().min(2).max(100),
-      email: emailSchema,
-      password: passwordSchema,
-      role: z.literal("CENTER"),
-      centerName: z.string().trim().min(2).max(120)
     })
   ]);
   const parsed = inputSchema.safeParse(request.body);
@@ -179,8 +177,8 @@ app.post("/api/users", authenticate, requireRole("ADMIN"), async (request, respo
         email: parsed.data.email,
         passwordHash,
         role: parsed.data.role,
-        ...(parsed.data.role === "CENTER"
-          ? { managedCenter: { create: { name: parsed.data.centerName } } }
+        ...(parsed.data.role === "MUNICIPAL" && "municipalOfficeId" in parsed.data
+          ? { municipalOfficeId: parsed.data.municipalOfficeId }
           : {})
       },
       select: publicUserSelect
@@ -219,10 +217,6 @@ app.use(errorHandler);
 
 function isUniqueConstraintError(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
-}
-
-function isUserRole(role: string): role is UserRole {
-  return role === "HOUSEHOLD" || role === "COLLECTOR" || role === "CENTER" || role === "ADMIN";
 }
 
 export { app };

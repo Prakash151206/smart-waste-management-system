@@ -18,7 +18,7 @@ workflowRouter.post("/admin/pickups/:id/assign", authenticate, requireRole("ADMI
   }
   try {
     const [collector, center, pickup] = await Promise.all([
-      prisma.user.findFirst({ where: { id: parsed.data.collectorId, role: "COLLECTOR", isActive: true }, select: { id: true, fullName: true } }),
+      prisma.user.findFirst({ where: { id: parsed.data.collectorId, role: "MUNICIPAL", isActive: true }, select: { id: true, fullName: true } }),
       prisma.recyclingCenter.findFirst({
         where: { id: parsed.data.recyclingCenterId, manager: { isActive: true } },
         select: { id: true, name: true, managerId: true }
@@ -65,7 +65,7 @@ workflowRouter.post("/admin/pickups/:id/assign", authenticate, requireRole("ADMI
   }
 });
 
-workflowRouter.get("/center/materials", authenticate, requireRole("CENTER"), async (request, response, next) => {
+workflowRouter.get("/center/materials", authenticate, requireRole("MUNICIPAL"), async (request, response, next) => {
   try {
     const center = await prisma.recyclingCenter.findUnique({
       where: { managerId: request.user!.id },
@@ -81,7 +81,7 @@ workflowRouter.get("/center/materials", authenticate, requireRole("CENTER"), asy
   }
 });
 
-workflowRouter.put("/center/materials", authenticate, requireRole("CENTER"), async (request, response, next) => {
+workflowRouter.put("/center/materials", authenticate, requireRole("MUNICIPAL"), async (request, response, next) => {
   const parsed = z.object({ categoryIds: z.array(z.string().min(1)).max(7) }).safeParse(request.body);
   if (!parsed.success || new Set(parsed.data.categoryIds).size !== parsed.data.categoryIds.length) {
     response.status(400).json({ error: "Select valid, unique materials." });
@@ -110,7 +110,7 @@ workflowRouter.put("/center/materials", authenticate, requireRole("CENTER"), asy
   }
 });
 
-workflowRouter.get("/center/pickups", authenticate, requireRole("CENTER"), async (request, response, next) => {
+workflowRouter.get("/center/pickups", authenticate, requireRole("MUNICIPAL"), async (request, response, next) => {
   try {
     const center = await prisma.recyclingCenter.findUnique({ where: { managerId: request.user!.id } });
     if (!center) {
@@ -134,7 +134,7 @@ workflowRouter.get("/center/pickups", authenticate, requireRole("CENTER"), async
   }
 });
 
-workflowRouter.post("/center/pickups/:id/verify", authenticate, requireRole("CENTER"), async (request, response, next) => {
+workflowRouter.post("/center/pickups/:id/verify", authenticate, requireRole("MUNICIPAL"), async (request, response, next) => {
   const parsed = z.object({
     items: z.array(z.object({ id: z.string().min(1), verifiedWeightKg: z.number().min(0).max(500) })).min(1).max(7)
   }).safeParse(request.body);
