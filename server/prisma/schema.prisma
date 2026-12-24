@@ -71,6 +71,7 @@ model PickupRequest {
   estimatedWeightKg     Float
   notes                 String?
   photoPath             String?
+  completionPhotoPath   String?
   householdId           String
   household             User             @relation("HouseholdRequests", fields: [householdId], references: [id])
   addressId             String

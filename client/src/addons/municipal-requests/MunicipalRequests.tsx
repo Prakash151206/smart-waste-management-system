@@ -10,6 +10,18 @@ function pickupDate(value: string) {
   return new Date(year, month - 1, day).toLocaleDateString();
 }
 
+function municipalStatusLabel(status: Pickup["status"]) {
+  return {
+    REQUESTED: "Requested",
+    ASSIGNED: "Assigned",
+    ON_THE_WAY: "On the way",
+    COLLECTED: "Collected",
+    COMPLETED: "Completed",
+    VERIFIED: "Verified",
+    CANCELLED: "Cancelled"
+  }[status];
+}
+
 function mapsDirectionsUrl(pickup: Pickup) {
   const { address } = pickup;
   const destination = address.latitude !== null && address.longitude !== null
@@ -128,6 +140,18 @@ export function MunicipalRequestsPage() {
 }
 
 function CollectorRouteCard({ pickup }: { pickup: Pickup }) {
+  const queryClient = useQueryClient();
+  const [completionPhoto, setCompletionPhoto] = useState<File | null>(null);
+  const complete = useMutation({
+    mutationFn: (photo: File) => api.completePickup(pickup.id, photo),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["pickups"] }),
+        queryClient.invalidateQueries({ queryKey: ["municipal-requests"] })
+      ]);
+      setCompletionPhoto(null);
+    }
+  });
   return (
     <article className="rounded-2xl border border-emerald-950/10 bg-white p-5 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -136,7 +160,7 @@ function CollectorRouteCard({ pickup }: { pickup: Pickup }) {
           <p className="mt-1 text-sm text-slate-600">{pickup.address.city} · {pickupDate(pickup.requestedDate)} · {pickup.timeSlot}</p>
           <p className="mt-1 text-sm text-slate-600">Household: {pickup.household?.fullName ?? "Household"}</p>
         </div>
-        <span className="rounded-full bg-blue-100 px-3 py-1 text-sm font-semibold text-blue-900">{pickup.status === "ASSIGNED" ? "Assigned" : "On the way"}</span>
+        <span className="rounded-full bg-blue-100 px-3 py-1 text-sm font-semibold text-blue-900">{municipalStatusLabel(pickup.status)}</span>
       </div>
       <p className="mt-3 text-xs text-slate-500">
         {pickup.address.latitude !== null && pickup.address.longitude !== null
@@ -150,13 +174,38 @@ function CollectorRouteCard({ pickup }: { pickup: Pickup }) {
         <a className="button-primary px-4 py-2" href={mapsDirectionsUrl(pickup)} target="_blank" rel="noopener noreferrer">Get directions</a>
         <Link className="button-secondary px-4 py-2" to={`/pickup/${pickup.id}`}>Pickup details</Link>
       </div>
+      {(pickup.status === "ON_THE_WAY" || pickup.status === "COLLECTED") && (
+        <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+          <p className="font-semibold text-forest">Cleaning completion photo</p>
+          <p className="mt-1 text-sm text-slate-600">Upload proof after the waste is cleaned, then complete the task for admin approval.</p>
+          <div className="mt-3 flex flex-wrap items-end gap-3">
+            <label className="field-label">Photo<input className="field-input" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setCompletionPhoto(event.target.files?.[0] ?? null)} /></label>
+            <button className="button-primary px-4 py-2" disabled={complete.isPending || !completionPhoto} onClick={() => { if (completionPhoto) complete.mutate(completionPhoto); }}>
+              {complete.isPending ? "Submitting…" : "Mark complete"}
+            </button>
+          </div>
+          {complete.error && <p className="mt-2 text-sm text-red-800" role="alert">{complete.error.message}</p>}
+        </div>
+      )}
+      {pickup.status === "COMPLETED" && pickup.completionPhotoPath && (
+        <p className="mt-4 text-sm font-semibold text-emerald-800">
+          Task complete. <a className="underline" href={`/api/pickups/${encodeURIComponent(pickup.id)}/completion-photo`} target="_blank" rel="noreferrer">View photo proof</a>
+        </p>
+      )}
     </article>
   );
 }
 
 export function CollectorRoutePage() {
   const tasks = useQuery({ queryKey: ["pickups"], queryFn: api.pickups });
-  const routePickups = tasks.data?.pickups.filter((pickup) => pickup.status === "ASSIGNED" || pickup.status === "ON_THE_WAY") ?? [];
+  const routePickups = tasks.data?.pickups.filter((pickup) =>
+    pickup.status === "ASSIGNED" || pickup.status === "ON_THE_WAY" || pickup.status === "COLLECTED"
+  ) ?? [];
+  const recentOrders = [...(tasks.data?.pickups ?? [])].sort((a, b) => {
+    const aTime = a.history.at(-1)?.createdAt ?? a.requestedDate;
+    const bTime = b.history.at(-1)?.createdAt ?? b.requestedDate;
+    return new Date(bTime).getTime() - new Date(aTime).getTime();
+  });
 
   return (
     <main className="page-shell py-10">
@@ -170,6 +219,42 @@ export function CollectorRoutePage() {
       {!tasks.isPending && !tasks.error && !routePickups.length && <p className="rounded-xl border border-emerald-950/10 bg-white p-6 text-center text-slate-600">No assigned pickups are ready for a route.</p>}
       <div className="space-y-4">
         {routePickups.map((pickup) => <CollectorRouteCard key={pickup.id} pickup={pickup} />)}
+      </div>
+      <div className="mt-10">
+        <div className="mb-4">
+          <p className="text-sm font-semibold text-leaf">Past to present</p>
+          <h2 className="mt-1 text-2xl font-bold text-forest">Recent activity</h2>
+          <p className="mt-1 text-sm text-slate-600">All orders assigned to you, newest activity first.</p>
+        </div>
+        {!tasks.isPending && !tasks.error && !recentOrders.length && (
+          <p className="rounded-xl border border-emerald-950/10 bg-white p-6 text-center text-slate-600">No recent orders to show.</p>
+        )}
+        <div className="space-y-3">
+          {recentOrders.map((pickup) => {
+            const latestUpdate = pickup.history.at(-1);
+            return (
+              <article key={pickup.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-950/10 bg-white p-4 shadow-sm">
+                <div>
+                  <h3 className="font-semibold text-forest">{pickup.address.area} · {pickup.address.street}</h3>
+                  <p className="mt-1 text-sm text-slate-600">
+                    Household: {pickup.household?.fullName ?? "Household"} · Ordered {pickupDate(pickup.requestedDate)}
+                  </p>
+                  {latestUpdate && (
+                    <p className="mt-1 text-xs text-slate-500">
+                      Latest update: {municipalStatusLabel(pickup.status)} · {new Date(latestUpdate.createdAt).toLocaleString()}
+                    </p>
+                  )}
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="rounded-full bg-mint px-3 py-1 text-sm font-semibold text-forest">{municipalStatusLabel(pickup.status)}</span>
+                  {pickup.completionPhotoPath && (
+                    <a className="text-sm font-semibold text-leaf underline" href={`/api/pickups/${encodeURIComponent(pickup.id)}/completion-photo`} target="_blank" rel="noreferrer">Photo proof</a>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
       </div>
     </main>
   );

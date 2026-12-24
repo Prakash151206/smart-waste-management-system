@@ -30,7 +30,7 @@ export interface Address {
   longitude: number | null;
 }
 
-export type PickupStatus = "REQUESTED" | "ASSIGNED" | "ON_THE_WAY" | "COLLECTED" | "VERIFIED" | "CANCELLED";
+export type PickupStatus = "REQUESTED" | "ASSIGNED" | "ON_THE_WAY" | "COLLECTED" | "COMPLETED" | "VERIFIED" | "CANCELLED";
 
 export interface PickupItem {
   id: string;
@@ -47,6 +47,7 @@ export interface Pickup {
   estimatedWeightKg: number;
   notes: string | null;
   photoPath: string | null;
+  completionPhotoPath: string | null;
   householdId: string;
   addressId: string;
   assignedCollectorId: string | null;

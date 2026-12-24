@@ -23,6 +23,7 @@ const statusLabels: Record<PickupStatus, string> = {
   ASSIGNED: "Assigned",
   ON_THE_WAY: "On the way",
   COLLECTED: "Collected",
+  COMPLETED: "Completed",
   VERIFIED: "Verified",
   CANCELLED: "Cancelled"
 };
@@ -67,6 +68,7 @@ function StatusBadge({ status }: { status: PickupStatus }) {
     ASSIGNED: "bg-blue-100 text-blue-900",
     ON_THE_WAY: "bg-indigo-100 text-indigo-900",
     COLLECTED: "bg-teal-100 text-teal-900",
+    COMPLETED: "bg-emerald-100 text-emerald-900",
     VERIFIED: "bg-emerald-100 text-emerald-900",
     CANCELLED: "bg-slate-200 text-slate-700"
   };
@@ -484,9 +486,17 @@ export function RewardsPage() {
 export function CollectorTasksPage() {
   const queryClient = useQueryClient();
   const tasks = useQuery({ queryKey: ["pickups"], queryFn: api.pickups });
+  const [completionPhotos, setCompletionPhotos] = useState<Record<string, File | null>>({});
   const update = useMutation({
     mutationFn: ({ id, status }: { id: string; status: "ON_THE_WAY" | "COLLECTED" }) => api.updatePickupStatus(id, status),
     onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ["pickups"] }); }
+  });
+  const complete = useMutation({
+    mutationFn: ({ id, photo }: { id: string; photo: File }) => api.completePickup(id, photo),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["pickups"] });
+      setCompletionPhotos({});
+    }
   });
   const pickups = tasks.data?.pickups ?? [];
   return (
@@ -506,6 +516,25 @@ export function CollectorTasksPage() {
               {pickup.status === "ON_THE_WAY" && <button className="button-primary px-4 py-2" disabled={update.isPending} onClick={() => update.mutate({ id: pickup.id, status: "COLLECTED" })}>Mark collected</button>}
               <Link className="button-secondary px-4 py-2" to={`/pickup/${pickup.id}`}>Details</Link>
             </div>
+            {(pickup.status === "ON_THE_WAY" || pickup.status === "COLLECTED") && (
+              <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+                <p className="font-semibold text-forest">Cleaning completion proof</p>
+                <p className="mt-1 text-sm text-slate-600">Upload a clear photo after the waste area/item is cleaned, then mark this task complete for government admin review.</p>
+                <div className="mt-3 flex flex-wrap items-end gap-3">
+                  <label className="field-label">Completion photo<input className="field-input" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setCompletionPhotos((current) => ({ ...current, [pickup.id]: event.target.files?.[0] ?? null }))} /></label>
+                  <button className="button-primary px-4 py-2" disabled={complete.isPending || !completionPhotos[pickup.id]} onClick={() => { const photo = completionPhotos[pickup.id]; if (photo) complete.mutate({ id: pickup.id, photo }); }}>
+                    {complete.isPending ? "Submitting…" : "Mark task complete"}
+                  </button>
+                </div>
+                {complete.error && <p className="mt-2 text-sm text-red-800" role="alert">{complete.error.message}</p>}
+              </div>
+            )}
+            {pickup.status === "COMPLETED" && pickup.completionPhotoPath && (
+              <div className="mt-4 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-900">
+                <strong>Task complete.</strong>{" "}
+                <a className="underline" href={`/api/pickups/${encodeURIComponent(pickup.id)}/completion-photo`} target="_blank" rel="noreferrer">View submitted photo proof</a>
+              </div>
+            )}
           </Panel>
         ))}
         {update.error && <p className="text-sm text-red-800" role="alert">{update.error.message}</p>}
@@ -872,7 +901,21 @@ export function AdminDashboardPage({ user }: { user: User }) {
       <h2 className="mb-3 mt-9 text-xl font-bold text-forest">Pickup assignments</h2>
       <div className="space-y-3">
         <DataState loading={pickups.isPending || collectors.isPending || centers.isPending} error={pickups.error || collectors.error || centers.error} empty={!pickups.isPending && !pickups.error && !pickups.data?.pickups.length} retry={() => { void pickups.refetch(); void collectors.refetch(); void centers.refetch(); }} />
-        {pickups.data?.pickups.map((pickup) => <Panel key={pickup.id}><div className="flex flex-wrap justify-between gap-3"><div><h3 className="font-semibold text-forest">{pickup.address.area} · {pickup.household?.fullName}</h3><p className="text-sm text-slate-600">{formatPickupDate(pickup.requestedDate)} · {pickup.timeSlot}</p></div><StatusBadge status={pickup.status} /></div><AdminPickupAssignment pickup={pickup} collectors={collectors.data?.collectors ?? []} centers={centers.data?.centers ?? []} /></Panel>)}
+        {pickups.data?.pickups.map((pickup) => (
+          <Panel key={pickup.id}>
+            <div className="flex flex-wrap justify-between gap-3">
+              <div><h3 className="font-semibold text-forest">{pickup.address.area} · {pickup.household?.fullName}</h3><p className="text-sm text-slate-600">{formatPickupDate(pickup.requestedDate)} · {pickup.timeSlot}</p></div>
+              <StatusBadge status={pickup.status} />
+            </div>
+            {pickup.completionPhotoPath && (
+              <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+                Municipal cleaning proof submitted.{" "}
+                <a className="font-semibold underline" href={`/api/pickups/${encodeURIComponent(pickup.id)}/completion-photo`} target="_blank" rel="noreferrer">View photo proof</a>
+              </div>
+            )}
+            <AdminPickupAssignment pickup={pickup} collectors={collectors.data?.collectors ?? []} centers={centers.data?.centers ?? []} />
+          </Panel>
+        ))}
       </div>
       <h2 className="mb-3 mt-9 text-xl font-bold text-forest">Program management</h2>
       <DataState loading={summary.isPending} error={summary.error} retry={() => void summary.refetch()} />

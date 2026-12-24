@@ -77,6 +77,20 @@ export const api = {
     }
     return response.json() as Promise<{ message: string }>;
   },
+  completePickup: async (id: string, photo: File) => {
+    const form = new FormData();
+    form.append("photo", photo);
+    const response = await fetch(`${apiBase}/pickups/${encodeURIComponent(id)}/complete`, {
+      method: "POST",
+      credentials: "include",
+      body: form
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => null) as { error?: string } | null;
+      throw new ApiError(body?.error ?? `Completion photo upload failed (${response.status}).`, response.status);
+    }
+    return response.json() as Promise<{ message: string }>;
+  },
   reschedule: (id: string, requestedDate: string, timeSlot: string) =>
     request<{ pickup: Pickup }>(`/pickups/${encodeURIComponent(id)}/reschedule`, {
       method: "PATCH",

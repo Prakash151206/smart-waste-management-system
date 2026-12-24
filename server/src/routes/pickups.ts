@@ -254,7 +254,7 @@ pickupRouter.get("/", authenticate, async (request, response, next) => {
     const pickups = await prisma.pickupRequest.findMany({
       where,
       include: publicPickupQuery(),
-      orderBy: [{ requestedDate: "desc" }, { createdAt: "desc" }],
+      orderBy: [{ updatedAt: "desc" }, { createdAt: "desc" }],
       take: 200
     });
     response.json({ pickups });
@@ -275,6 +275,25 @@ pickupRouter.get("/:id/photo", authenticate, async (request, response, next) => 
       return;
     }
     response.sendFile(path.join(uploadDirectory, pickup.photoPath), (error) => {
+      if (error) next(error);
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+pickupRouter.get("/:id/completion-photo", authenticate, async (request, response, next) => {
+  try {
+    const pickup = await findAccessiblePickup(routeParam(request, "id"), request.user!);
+    if (!pickup) {
+      response.status(404).json({ error: "Pickup not found." });
+      return;
+    }
+    if (!pickup.completionPhotoPath) {
+      response.status(404).json({ error: "This task has no completion photo." });
+      return;
+    }
+    response.sendFile(path.join(uploadDirectory, pickup.completionPhotoPath), (error) => {
       if (error) next(error);
     });
   } catch (error) {
@@ -547,6 +566,103 @@ async function savePickupPhoto(request: Request, response: Response, next: NextF
     }
     response.status(201).json({ message: "Photo uploaded." });
   } catch (error) {
+    next(error);
+  }
+}
+
+pickupRouter.post("/:id/complete", authenticate, (request, response, next) => {
+  upload.single("photo")(request, response, (error) => {
+    if (error instanceof multer.MulterError) {
+      response.status(error.code === "LIMIT_FILE_SIZE" ? 413 : 400).json({ error: "Completion photo must be one image no larger than 5 MB." });
+      return;
+    }
+    if (error instanceof UnsupportedImage) {
+      response.status(400).json({ error: error.message });
+      return;
+    }
+    if (error) {
+      next(error);
+      return;
+    }
+    void saveCompletionPhoto(request, response, next);
+  });
+});
+
+async function saveCompletionPhoto(request: Request, response: Response, next: NextFunction) {
+  try {
+    if (request.user?.role !== "MUNICIPAL") {
+      response.status(403).json({ error: "Only the assigned municipal collector can complete this task." });
+      return;
+    }
+    if (!request.file) {
+      response.status(400).json({ error: "Upload a cleaned-waste photo to complete this task." });
+      return;
+    }
+    const file = request.file;
+    const signature = file.buffer.subarray(0, 12);
+    const type =
+      signature.length >= 3 && signature[0] === 0xff && signature[1] === 0xd8 && signature[2] === 0xff ? "jpg" :
+      signature.length >= 8 &&
+      signature[0] === 0x89 &&
+      signature.toString("ascii", 1, 4) === "PNG" &&
+      signature[4] === 0x0d &&
+      signature[5] === 0x0a &&
+      signature[6] === 0x1a &&
+      signature[7] === 0x0a ? "png" :
+      signature.length >= 12 &&
+      signature.toString("ascii", 0, 4) === "RIFF" &&
+      signature.toString("ascii", 8, 12) === "WEBP" ? "webp" : null;
+    if (!type) {
+      response.status(400).json({ error: "The uploaded completion photo is not supported." });
+      return;
+    }
+    const pickup = await prisma.pickupRequest.findFirst({
+      where: {
+        id: routeParam(request, "id"),
+        assignedCollectorId: request.user.id,
+        status: { in: ["ON_THE_WAY", "COLLECTED"] }
+      },
+      select: { id: true, householdId: true }
+    });
+    if (!pickup) {
+      response.status(404).json({ error: "An assigned active task was not found." });
+      return;
+    }
+    await mkdir(uploadDirectory, { recursive: true });
+    const fileName = `${randomUUID()}.${type}`;
+    await writeFile(path.join(uploadDirectory, fileName), file.buffer, { flag: "wx" });
+    await prisma.$transaction(async (transaction) => {
+      const updated = await transaction.pickupRequest.updateMany({
+        where: {
+          id: pickup.id,
+          assignedCollectorId: request.user!.id,
+          status: { in: ["ON_THE_WAY", "COLLECTED"] }
+        },
+        data: { status: "COMPLETED", completionPhotoPath: fileName }
+      });
+      if (!updated.count) throw new PickupConflict("This task has already changed status.");
+      await transaction.statusHistory.create({
+        data: {
+          pickupRequestId: pickup.id,
+          status: "COMPLETED",
+          actorId: request.user!.id,
+          note: "Waste cleaning task completed with photo proof."
+        }
+      });
+      await transaction.notification.create({
+        data: {
+          userId: pickup.householdId,
+          title: "Waste task completed",
+          message: "The municipal team marked your waste task complete and added photo proof."
+        }
+      });
+    });
+    response.status(200).json({ message: "Task completed and photo proof submitted to the admin." });
+  } catch (error) {
+    if (error instanceof PickupConflict) {
+      response.status(409).json({ error: error.message });
+      return;
+    }
     next(error);
   }
 }
